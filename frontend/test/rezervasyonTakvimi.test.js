@@ -122,6 +122,45 @@ test("rezervasyon API istemcisi oluşturma, geçmiş ve iptal sözleşmelerini d
     ]);
 });
 
+test("rezervasyon oluşturma yalnız 409'da doluluğu bir kez yeniler ve form hatasını korur", async () => {
+    const { gunlukOdaGridiniOlustur } = await import("../src/lib/rezervasyon.js");
+    const tarih = "2026-09-10";
+    const oda = { id: 1, ad: "Büyük Salon", kapasite: 12 };
+    const istek = { odaId: oda.id, tarih, baslangicSaat: 10, bitisSaat: 11, baslik: "Planlama", katilimciSayisi: 3 };
+    const kayit = {
+        id: "r-1", oda, tarih, baslangicSaat: 10, bitisSaat: 11,
+        olusturan: { ad: "Ayşe", soyad: "Yılmaz" }, benMiOlusturdum: false, baslik: null, katilimciSayisi: null,
+    };
+    const oncekiFetch = globalThis.fetch;
+    const oncekiLocalStorage = globalThis.localStorage;
+    globalThis.localStorage = { getItem: () => "test-access-token" };
+    try {
+        for (const status of [400, 409, 500]) {
+            const message = status === 409 ? "Seçilen oda bu saat aralığında dolu." : "İstek başarısız.";
+            const sorgular = [];
+            globalThis.fetch = async (url, options) => {
+                if (options.method === "POST") return Response.json({ message }, { status });
+                sorgular.push(new URL(url).search);
+                return Response.json([kayit]);
+            };
+
+            let yenileme;
+            await assert.rejects(
+                api.rezervasyonOlustur(istek, () => { yenileme = api.rezervasyonlariGetir(tarih, tarih); }),
+                (error) => error instanceof api.ApiError && error.status === status && error.message === message,
+            );
+            assert.deepEqual(sorgular, status === 409 ? ["?baslangicTarihi=2026-09-10&bitisTarihi=2026-09-10"] : []);
+            if (status === 409) {
+                const [satir] = gunlukOdaGridiniOlustur([oda], await yenileme, { tarih, bugun: "2026-09-01", mevcutSaat: 9 });
+                assert.equal(satir.hucreler.find((hucre) => hucre.baslangicSaat === 10).durum, "DOLU");
+            }
+        }
+    } finally {
+        globalThis.fetch = oncekiFetch;
+        globalThis.localStorage = oncekiLocalStorage;
+    }
+});
+
 test("rezervasyon formu çalışma saatini, süreyi, tarihi ve kapasiteyi backend'e gitmeden doğrular", async () => {
     const rezervasyon = await import("../src/lib/rezervasyon.js");
     const tabanForm = { odaId: "1", tarih: "2026-09-10", baslangicSaat: "10", bitisSaat: "12", baslik: "Sprint planlama", katilimciSayisi: "8" };

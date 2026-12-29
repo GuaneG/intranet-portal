@@ -153,6 +153,7 @@ export async function apiFetch(path, options = {}) {
 
 let profilIstegi = null;
 
+/** @returns {Promise<import("../types/profil").ProfilBilgileri>} */
 export function profilimiGetir() {
     const token = localStorage.getItem("token");
 
@@ -1067,7 +1068,7 @@ export async function odalariGetir() {
 /**
  * @param {string} baslangicTarihi ISO YYYY-MM-DD
  * @param {string} bitisTarihi ISO YYYY-MM-DD
- * @param {number | undefined} odaId
+ * @param {number} [odaId]
  * @returns {Promise<import("../types/rezervasyon").Rezervasyon[]>}
  */
 export async function rezervasyonlariGetir(baslangicTarihi, bitisTarihi, odaId) {
@@ -1097,9 +1098,10 @@ export async function rezervasyonlariGetir(baslangicTarihi, bitisTarihi, odaId) 
 
 /**
  * @param {import("../types/rezervasyon").RezervasyonOlusturmaIstek} payload
+ * @param {() => void} [cakismayiBildir]
  * @returns {Promise<import("../types/rezervasyon").Rezervasyon>}
  */
-export async function rezervasyonOlustur(payload) {
+export async function rezervasyonOlustur(payload, cakismayiBildir) {
     let response;
 
     try {
@@ -1113,7 +1115,9 @@ export async function rezervasyonOlustur(payload) {
     }
 
     if (!response.ok) {
-        throw await apiErrorOlustur(response, "Rezervasyon oluşturulamadı. Lütfen tekrar deneyin.");
+        const hata = await apiErrorOlustur(response, "Rezervasyon oluşturulamadı. Lütfen tekrar deneyin.");
+        if (hata.status === 409) cakismayiBildir?.();
+        throw hata;
     }
 
     return response.json();
