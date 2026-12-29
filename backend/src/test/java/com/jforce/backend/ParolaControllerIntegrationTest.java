@@ -12,11 +12,11 @@ import com.jforce.backend.service.RefreshTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -26,8 +26,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@AutoConfigureMockMvc
-class ParolaControllerIntegrationTest extends AbstractIntegrationTest {
+class ParolaControllerIntegrationTest extends SharedControllerIntegrationTest {
+
+    private static final RequestPostProcessor ISTEMCI = istemci("192.0.2.2");
 
     @Autowired
     private MockMvc mockMvc;
@@ -60,12 +61,6 @@ class ParolaControllerIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-
         Rol personelRolu = new Rol();
         personelRolu.setRolId(2);
         personelRolu.setRolAdi(RolAdi.PERSONEL);
@@ -100,6 +95,7 @@ class ParolaControllerIntegrationTest extends AbstractIntegrationTest {
         personelRepository.saveAndFlush(personel);
 
         mockMvc.perform(post("/api/auth/login")
+                        .with(ISTEMCI)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -122,6 +118,7 @@ class ParolaControllerIntegrationTest extends AbstractIntegrationTest {
         personelRepository.saveAndFlush(personel);
 
         mockMvc.perform(patch("/api/auth/ilk-parola")
+                        .with(ISTEMCI)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -139,6 +136,7 @@ class ParolaControllerIntegrationTest extends AbstractIntegrationTest {
         assertTrue(passwordEncoder.matches("Yeni1234!", guncellenen.getParolaHash()));
 
         mockMvc.perform(post("/api/auth/login")
+                        .with(ISTEMCI)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -162,6 +160,7 @@ class ParolaControllerIntegrationTest extends AbstractIntegrationTest {
         String accessToken = jwtService.generateToken(personel.getPersonelId(), RolAdi.PERSONEL);
 
         mockMvc.perform(patch("/api/profil/parola")
+                        .with(ISTEMCI)
                         .header(
                                 HttpHeaders.AUTHORIZATION,
                                 "Bearer " + accessToken

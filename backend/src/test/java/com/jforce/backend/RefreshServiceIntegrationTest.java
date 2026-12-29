@@ -25,7 +25,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-public class RefreshServiceIntegrationTest extends AbstractIntegrationTest{
+public class RefreshServiceIntegrationTest extends SharedBackendIntegrationTest {
     @Autowired
     private RefreshTokenService refreshTokenService;
     @Autowired
@@ -39,12 +39,7 @@ public class RefreshServiceIntegrationTest extends AbstractIntegrationTest{
 
     private Personel personel;
     @BeforeEach
-    public void cleanUpAndSetupDb() {
-        //fk hatası almayalım diye ilk en dıştaki silinir.
-        refreshTokenRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
+    public void setUp() {
         //rol ve departmanın db'de olması lazımki personel oluşturabilelim
         Rol rol = new Rol();
         rol.setRolId(1);

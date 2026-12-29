@@ -50,7 +50,11 @@ function kisiAnahtariniOlustur(kisi) {
     return `${kisi.ad}\u0000${kisi.soyad}\u0000${kisi.departman}`;
 }
 
-/** Hiyerarşide zaten gösterilen kişileri düz ekip listesinden çıkarır. */
+/**
+ * Hiyerarşide zaten gösterilen kişileri düz ekip listesinden çıkarır.
+ * @param {import("../types/ekipDizini").EkipDiziniKisi[]} kisiler
+ * @param {import("../types/ekipDizini").HiyerarsiDugumu[]} kokler
+ */
 export function hiyerarsiDisiKisileriGetir(kisiler, kokler) {
     const hiyerarsidekiKisiler = new Set();
 

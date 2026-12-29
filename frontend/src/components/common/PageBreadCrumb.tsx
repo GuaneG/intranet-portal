@@ -13,7 +13,7 @@ interface BreadcrumbProps {
 
 const PageBreadcrumb: React.FC<BreadcrumbProps> = ({ pageTitle, ogeler }) => {
   const { pathname } = useLocation();
-  const breadcrumbOgeleri = ogeler ?? rotaIcinBreadcrumbOgeleri(pathname, pageTitle);
+  const breadcrumbOgeleri: BreadcrumbOgesi[] = ogeler ?? rotaIcinBreadcrumbOgeleri(pathname, pageTitle);
 
   return (
     <div className="mb-6 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">

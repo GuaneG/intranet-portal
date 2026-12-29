@@ -13,7 +13,7 @@
 
 - Base path: `/api`
 - Auth: login, refresh, logout ve ilk parola değiştirme endpoint’leri Spring Security açısından `permitAll` durumundadır. Login ve ilk parola değiştirme credential; refresh/logout ise `httpOnly` refresh cookie üzerinden kendi doğrulamasını yapar. Diğer endpoint’ler JWT Bearer token ister.
-- Roller: `Personel`, `Yönetici`, `HR`, `Admin` | Admin tüm menülere yetkili
+- Roller `PERSONEL`, `YONETICI`, `HR` ve `ADMIN` olarak taşınır. Erişimi her endpoint’in rol ve ownership kuralları belirler. Örneğin `ADMIN` şirket genelindeki ekipman taleplerini yönetir, kendi adına ekipman talebi açamaz.
 - `(owner)` = kaydı oluşturan kişi; service katmanında `kayit.personelId == token.personelId` kontrolü
 
 ## Status Codes
@@ -560,9 +560,8 @@ GET /api/birthdays?baslangicTarihi=2026-08-01&bitisTarihi=2026-08-31
 |--------|----------|------|
 | GET | `/api/approvals?type=&status=` | yönetici |
 
-- Bu bölüm uygulanmış izin karar endpoint’lerinin alternatifi değildir. İzin ve ileride eklenecek ekipman taleplerini tek, modüller-arası listede birleştirecek ayrı bir gelecek sözleşmesidir.
-- İzin + ekipman taleplerini tek listede birleştirir (iki entity -> ortak `ApprovalItemResponse` DTO)
-- İşlenen talepler de listede döner
+- İzin ve ekipman kararları şu anda kendi modüllerinin endpoint’leri üzerinden verilir.
+- Planlanan ortak liste iki modülün bekleyen ve işlenmiş taleplerini `ApprovalItemResponse` DTO’su ile sunacak.
 
 ---
 
@@ -836,7 +835,7 @@ Departman ve yetenek lookup GET’leri uygulanmıştır:
 
 ### Planlanan lookup işlemleri
 
-- `durum_turu` ve `rol` için endpoint yok: hiçbir formda kullanıcı bunları seçmiyor, response'larda metin olarak dönüyorlar.
+- `durum_turu` ve `rol` için ayrı lookup endpoint’i yok. Personel detayında Admin rol atarken frontend sabit `PERSONEL`, `YONETICI` ve `HR` seçeneklerini sunar.
 
 ---
 

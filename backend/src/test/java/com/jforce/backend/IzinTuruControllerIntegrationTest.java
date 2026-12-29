@@ -6,18 +6,13 @@ import com.jforce.backend.model.entity.Rol;
 import com.jforce.backend.model.enums.RolAdi;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
-import com.jforce.backend.repository.IzinBilgileriRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
-import com.jforce.backend.repository.RefreshTokenRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.service.JWTService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
@@ -27,8 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-class IzinTuruControllerIntegrationTest extends AbstractIntegrationTest {
+class IzinTuruControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -40,15 +34,6 @@ class IzinTuruControllerIntegrationTest extends AbstractIntegrationTest {
     private AuditLogRepository auditLogRepository;
 
     @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
-
-    @Autowired
-    private IzinBilgileriRepository izinBilgileriRepository;
-
-    @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
-
-    @Autowired
     private PersonelRepository personelRepository;
 
     @Autowired
@@ -56,9 +41,6 @@ class IzinTuruControllerIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private RolRepository rolRepository;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
 
     private Rol personelRolu;
     private Rol yoneticiRolu;
@@ -69,16 +51,6 @@ class IzinTuruControllerIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        izinBilgileriRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        jdbcTemplate.update("UPDATE personel SET yonetici_id = NULL");
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-        jdbcTemplate.update("DELETE FROM izin_turu");
-
         personelRolu = rolKaydet(1, RolAdi.PERSONEL);
         yoneticiRolu = rolKaydet(2, RolAdi.YONETICI);
         hrRolu = rolKaydet(3, RolAdi.HR);

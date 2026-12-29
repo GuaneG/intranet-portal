@@ -18,27 +18,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -46,9 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-@Import(RezervasyonControllerIntegrationTest.SabitClockConfig.class)
-class RezervasyonControllerIntegrationTest extends AbstractIntegrationTest {
+class RezervasyonControllerIntegrationTest extends ReservationClockControllerIntegrationTest {
 
     private static final LocalDate BASLANGIC = LocalDate.of(2026, 9, 1);
     private static final LocalDate BITIS = LocalDate.of(2026, 9, 30);
@@ -61,9 +48,6 @@ class RezervasyonControllerIntegrationTest extends AbstractIntegrationTest {
     private JWTService jwtService;
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
     private PersonelRepository personelRepository;
 
     @Autowired
@@ -73,23 +57,18 @@ class RezervasyonControllerIntegrationTest extends AbstractIntegrationTest {
     private RolRepository rolRepository;
 
     @Autowired
-    private RezervasyonRollbackTestService rollbackTestService;
+    private RezervasyonService rezervasyonService;
+
+    @Autowired
+    private RezervasyonRepository rezervasyonRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     private Departman departman;
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM rezervasyon");
-        jdbcTemplate.update("DELETE FROM audit_log");
-        jdbcTemplate.update("DELETE FROM refresh_token");
-        jdbcTemplate.update("DELETE FROM izin_bilgileri");
-        jdbcTemplate.update("DELETE FROM personel_yetenek");
-        jdbcTemplate.update("DELETE FROM tatil");
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-        jdbcTemplate.update("DELETE FROM oda");
-
         for (RolAdi rolAdi : RolAdi.values()) {
             rolKaydet(rolAdi);
         }
@@ -351,16 +330,12 @@ class RezervasyonControllerIntegrationTest extends AbstractIntegrationTest {
                 3
         );
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService.olusturVeHataFirlat(
-                        aktor.getPersonelId(),
-                        request
-                )
-        );
+        disTransactioniGeriAl(() -> {
+            rezervasyonService.rezervasyonOlustur(aktor.getPersonelId(), request);
+            assertEquals(1L, rezervasyonRepository.count());
+            assertEquals(1L, auditLogRepository.count());
+        });
 
-        assertEquals(1, rollbackTestService.transactionIcindekiRezervasyonSayisi());
-        assertEquals(1, rollbackTestService.transactionIcindekiAuditSayisi());
         assertEquals(0, rezervasyonSayisi());
         assertEquals(0, auditSayisi());
     }
@@ -825,17 +800,13 @@ class RezervasyonControllerIntegrationTest extends AbstractIntegrationTest {
                 "Rollback iptali", 3, "AKTIF"
         );
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService.iptalEtVeHataFirlat(
-                        owner.getPersonelId(), id
-                )
-        );
+        disTransactioniGeriAl(() -> {
+            rezervasyonService.rezervasyonIptalEt(owner.getPersonelId(), id, null);
+            assertEquals("IPTAL_EDILDI", rezervasyonRepository.findById(id)
+                    .orElseThrow().getDurum().name());
+            assertEquals(1L, auditLogRepository.count());
+        });
 
-        assertEquals("IPTAL_EDILDI",
-                rollbackTestService.transactionIcindekiIptalDurumu());
-        assertEquals(1L,
-                rollbackTestService.transactionIcindekiIptalAuditSayisi());
         assertEquals("AKTIF", rezervasyonDurumu(id));
         var kayit = jdbcTemplate.queryForMap(
                 """
@@ -1108,95 +1079,5 @@ class RezervasyonControllerIntegrationTest extends AbstractIntegrationTest {
 
     private int auditSayisi() {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM audit_log", Integer.class);
-    }
-
-    @TestConfiguration
-    static class SabitClockConfig {
-
-        @Bean
-        @Primary
-        Clock testClock() {
-            return Clock.fixed(
-                    Instant.parse("2026-09-10T07:20:00Z"),
-                    ZoneId.of("Europe/Istanbul")
-            );
-        }
-
-        @Bean
-        RezervasyonRollbackTestService rezervasyonRollbackTestService(
-                RezervasyonService rezervasyonService,
-                RezervasyonRepository rezervasyonRepository,
-                AuditLogRepository auditLogRepository
-        ) {
-            return new RezervasyonRollbackTestService(
-                    rezervasyonService,
-                    rezervasyonRepository,
-                    auditLogRepository
-            );
-        }
-    }
-
-    static class RezervasyonRollbackTestService {
-
-        private final RezervasyonService rezervasyonService;
-        private final RezervasyonRepository rezervasyonRepository;
-        private final AuditLogRepository auditLogRepository;
-        private long transactionIcindekiRezervasyonSayisi;
-        private long transactionIcindekiAuditSayisi;
-        private String transactionIcindekiIptalDurumu;
-        private long transactionIcindekiIptalAuditSayisi;
-
-        RezervasyonRollbackTestService(
-                RezervasyonService rezervasyonService,
-                RezervasyonRepository rezervasyonRepository,
-                AuditLogRepository auditLogRepository
-        ) {
-            this.rezervasyonService = rezervasyonService;
-            this.rezervasyonRepository = rezervasyonRepository;
-            this.auditLogRepository = auditLogRepository;
-        }
-
-        @Transactional
-        public void olusturVeHataFirlat(
-                String aktorId,
-                RezervasyonRequest request
-        ) {
-            rezervasyonService.rezervasyonOlustur(aktorId, request);
-            transactionIcindekiRezervasyonSayisi = rezervasyonRepository.count();
-            transactionIcindekiAuditSayisi = auditLogRepository.count();
-            throw new IllegalStateException(
-                    "Rollback davranışını doğrulamak için test hatası."
-            );
-        }
-
-        @Transactional
-        public void iptalEtVeHataFirlat(String aktorId, String rezervasyonId) {
-            rezervasyonService.rezervasyonIptalEt(
-                    aktorId, rezervasyonId, null
-            );
-            transactionIcindekiIptalDurumu = rezervasyonRepository.findById(
-                    rezervasyonId
-            ).orElseThrow().getDurum().name();
-            transactionIcindekiIptalAuditSayisi = auditLogRepository.count();
-            throw new IllegalStateException(
-                    "İptal rollback davranışını doğrulamak için test hatası."
-            );
-        }
-
-        long transactionIcindekiRezervasyonSayisi() {
-            return transactionIcindekiRezervasyonSayisi;
-        }
-
-        long transactionIcindekiAuditSayisi() {
-            return transactionIcindekiAuditSayisi;
-        }
-
-        String transactionIcindekiIptalDurumu() {
-            return transactionIcindekiIptalDurumu;
-        }
-
-        long transactionIcindekiIptalAuditSayisi() {
-            return transactionIcindekiIptalAuditSayisi;
-        }
     }
 }

@@ -68,6 +68,7 @@ export default function RezervasyonTaleplerim() {
   const [gonderimSuruyor, setGonderimSuruyor] = useState(false);
   const [basariMesaji, setBasariMesaji] = useState<string | null>(null);
   const [seciliTarih, setSeciliTarih] = useState(bugun);
+  const [takvimYenileme, setTakvimYenileme] = useState(0);
   const [gridTatilGunSuresi, setGridTatilGunSuresi] = useState<TatilGunSuresi | null>(null);
   const [gridTatilHatasi, setGridTatilHatasi] = useState<string | null>(null);
   const [gridSecimi, setGridSecimi] = useState<GridSecimi | null>(null);
@@ -125,7 +126,7 @@ export default function RezervasyonTaleplerim() {
 
   useEffect(() => { void odalariYukle(); }, [odalariYukle]);
   useEffect(() => { void gecmisiYukle(gecmisKapsami, uygulananFiltre, gecmisSayfasi); }, [gecmisKapsami, gecmisSayfasi, gecmisiYukle, uygulananFiltre]);
-  useEffect(() => { void takvimiYukle(seciliTarih); }, [seciliTarih, takvimiYukle]);
+  useEffect(() => { void takvimiYukle(seciliTarih); }, [seciliTarih, takvimYenileme, takvimiYukle]);
 
   useEffect(() => {
     let iptalMi = false;
@@ -202,7 +203,11 @@ export default function RezervasyonTaleplerim() {
     if (hata) { setFormHatasi(hata); return; }
     setGonderimSuruyor(true); setFormHatasi(null); setBasariMesaji(null);
     try {
-      const olusturulan = await rezervasyonOlustur(rezervasyonIstekGövdesiniOlustur(form) as RezervasyonOlusturmaIstek);
+      const olusturulan = await rezervasyonOlustur(
+        rezervasyonIstekGövdesiniOlustur(form) as RezervasyonOlusturmaIstek,
+        // POST sürerken gün değişmiş olabilir. Effect o anda görünen günü yükler.
+        () => setTakvimYenileme((onceki) => onceki + 1),
+      );
       setForm(BOS_FORM); setTatilGunSuresi(null); setBasariMesaji(`${olusturulan.oda.ad} için rezervasyonunuz oluşturuldu.`);
       await takvimiYukle(seciliTarih);
       await gecmisiYukle(gecmisKapsami, uygulananFiltre, 0); setGecmisSayfasi(0);

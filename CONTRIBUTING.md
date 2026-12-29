@@ -4,7 +4,7 @@
 
 Bu belge Intranet Portal repository’sinde bir değişikliğin geliştirilmesi, doğrulanması ve dokümante edilmesi için ortak kontrol listelerini tanımlar.
 
-Agent’ların kullanıcıyla çalışma biçimi ve yetki sınırları kök `AGENTS.md` dosyasındadır. Backend ve frontend’e özgü agent talimatları kendi dizinlerindeki `AGENTS.md` dosyalarında bulunur.
+Yerel agent çalışma kuralları kökteki ve ilgili alt dizindeki `AGENTS.md` dosyalarındadır. Bu dosyalar ve `SECURITY.md` Git dışında tutulur. Yeni bir clone üzerinde bu belgeler bulunmayabilir.
 
 Bu belgedeki geniş “tamamlanma” listeleri her küçük değişikliğe bütünüyle uygulanmaz. Kontroller değişikliğin kapsamına ve riskine göre seçilir.
 
@@ -178,19 +178,16 @@ Aşağıdaki liste tam bir frontend özelliği veya ekranı teslim edilirken kul
 
 ### Frontend doğrulaması
 
-Repository’de mevcut frontend kontrolleri:
+Değişikliğin kapsamına göre `frontend/` dizininde şu kontrolleri çalıştırın.
 
-- `npm run lint`
-- `npm run build`
+```powershell
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
 
-Repository’de şu anda frontend otomatik test komutu veya test framework’ü bulunmamaktadır.
-
-Bu nedenle:
-
-- test çalıştırılmadıysa “frontend testleri geçti” denmemelidir,
-- açık karar olmadan yeni test dependency’si eklenmemelidir,
-- otomatik frontend test eksikliği ilgili değişiklikte kalan riskse belirtilmelidir,
-- build veya lint çalıştırılmadıysa çalıştırılmış gibi raporlanmamalıdır.
+`npm test` Node testlerini, `npm run typecheck` TypeScript projelerini kontrol eder. Vite build bu kontrolleri çalıştırmaz. Browser’da hangi rollerin ve akışların denendiğini, gerçek backend veya mock API kullanıldığını ve çalıştırılmayan kontrolleri ayrıca belirtin.
 
 ## 5. Güvenlik değişiklikleri
 
@@ -213,6 +210,7 @@ Yeni security dependency, tarama aracı, storage servisi veya token iptal altyap
 Repository’deki mevcut temel belgeler:
 
 - `README.md`: genel proje yapısı ve kurulum
+- `docs/CURRENT.md`: güncel doğrulama sonuçları, kapsam ve açık işler
 - `ROADMAP.md`: onaylanmış ürün kararları, öncelikler ve gelecek görevler
 - `API_SPEC.md`: endpoint ve rol sözleşmeleri
 - `PROGRESS.md`: tamamlanan çalışmalar ve öğrenme notları
@@ -286,4 +284,4 @@ fix(reservation): prevent overlapping bookings
 chore: update maven dependencies
 ```
 
-Git komutları agent tarafından çalıştırılmaz. Gerekli commit veya branch adımları kullanıcıya açıklanır ve kullanıcı tarafından yürütülür.
+Git okuma işlemleri serbesttir. Main her Git yazma işleminden önce komutu, commit için mesajı ve Git kimliğini kullanıcıya gösterir ve açık onayını bekler.

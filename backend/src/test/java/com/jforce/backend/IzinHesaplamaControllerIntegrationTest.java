@@ -9,17 +9,13 @@ import com.jforce.backend.model.enums.TatilGunSuresi;
 import com.jforce.backend.model.enums.TatilKategori;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
-import com.jforce.backend.repository.IzinBilgileriRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
-import com.jforce.backend.repository.RefreshTokenRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.repository.TatilRepository;
 import com.jforce.backend.service.JWTService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,9 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-class IzinHesaplamaControllerIntegrationTest
-        extends AbstractIntegrationTest {
+class IzinHesaplamaControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -50,15 +44,6 @@ class IzinHesaplamaControllerIntegrationTest
     private AuditLogRepository auditLogRepository;
 
     @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
-
-    @Autowired
-    private IzinBilgileriRepository izinBilgileriRepository;
-
-    @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
-
-    @Autowired
     private PersonelRepository personelRepository;
 
     @Autowired
@@ -71,15 +56,6 @@ class IzinHesaplamaControllerIntegrationTest
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        izinBilgileriRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-        tatilRepository.deleteAll();
-
         Rol personelRolu = rolKaydet(
                 2,
                 RolAdi.PERSONEL

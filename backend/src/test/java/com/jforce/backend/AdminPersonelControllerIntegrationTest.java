@@ -10,17 +10,12 @@ import com.jforce.backend.repository.*;
 import com.jforce.backend.service.JWTService;
 import com.jforce.backend.service.PersonelService;
 import com.jforce.backend.service.RefreshTokenService;
-import org.springframework.transaction.annotation.Transactional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -33,12 +28,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@AutoConfigureMockMvc
-@Import(AdminPersonelControllerIntegrationTest.RollbackTestConfiguration.class)
-class AdminPersonelControllerIntegrationTest extends AbstractIntegrationTest {
+class AdminPersonelControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     @Autowired
-    private RolDegistirmeRollbackTestService rollbackTestService;
+    private PersonelService personelService;
 
     private Rol personelRolu;
 
@@ -58,27 +51,20 @@ class AdminPersonelControllerIntegrationTest extends AbstractIntegrationTest {
     private AuditLogRepository auditLogRepository;
     @Autowired
     private RefreshTokenService refreshTokenService;
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
 
     private Personel admin;
     private Personel hedef;
     private Rol hrRolu;
 
-    @BeforeEach
-    public void setUp(){
-        // Foreign key sırasına dikkat ederek temizle
-        jdbcTemplate.update("DELETE FROM zimmetleme_bilgileri");
+    @AfterEach
+    void ekipmanVerileriniTemizle() {
         jdbcTemplate.update("DELETE FROM ekipman_talep");
-        jdbcTemplate.update("DELETE FROM ekipman_bilgileri");
         jdbcTemplate.update("DELETE FROM ekipman_tipi");
         jdbcTemplate.update("DELETE FROM durum_turu");
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
+    }
 
+    @BeforeEach
+    public void setUp(){
         Rol adminRolu = new Rol();
         adminRolu.setRolId(1);
         adminRolu.setRolAdi(RolAdi.ADMIN);
@@ -343,7 +329,9 @@ class AdminPersonelControllerIntegrationTest extends AbstractIntegrationTest {
         refreshTokenService.createToken(hedef);
 
         assertEquals(2L, refreshTokenRepository.count());
-        assertThrows(IllegalStateException.class, () -> rollbackTestService.rolDegistirVeHataFirlat(admin.getPersonelId(),hedef.getPersonelId(),RolAdi.YONETICI));
+        disTransactioniGeriAl(() -> personelService.rolDegistir(
+                admin.getPersonelId(), hedef.getPersonelId(), RolAdi.YONETICI
+        ));
 
         Personel veritabanindakiHedef = personelRepository.findById(hedef.getPersonelId()).orElseThrow();
 
@@ -409,26 +397,6 @@ class AdminPersonelControllerIntegrationTest extends AbstractIntegrationTest {
         );
         assertEquals(0L, refreshTokenRepository.count());
         assertEquals(0L, auditLogRepository.count());
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class RollbackTestConfiguration {
-        @Bean
-        RolDegistirmeRollbackTestService rolDegistirmeRollbackTestService(PersonelService personelService) {
-            return new RolDegistirmeRollbackTestService(personelService);
-        }
-    }
-
-    static class RolDegistirmeRollbackTestService {
-        private final PersonelService personelService;
-        RolDegistirmeRollbackTestService(PersonelService personelService) {
-            this.personelService = personelService;
-        }
-        @Transactional
-        public void rolDegistirVeHataFirlat(String aktorId, String hedefPersonelId, RolAdi yeniRol) {
-            personelService.rolDegistir(aktorId, hedefPersonelId, yeniRol);
-            throw new IllegalStateException("Rollback davranışını doğrulamak için test hatası.");
-        }
     }
 
     private int ekipmanTipiKaydet(String tipAdi) {

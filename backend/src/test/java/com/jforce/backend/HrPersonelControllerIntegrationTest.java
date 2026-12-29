@@ -13,43 +13,23 @@ import com.jforce.backend.service.RefreshTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
-import com.jforce.backend.service.PersonelService;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
-
-
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@AutoConfigureMockMvc
-@Import(HrPersonelControllerIntegrationTest.RollbackTestConfiguration.class)
-class HrPersonelControllerIntegrationTest extends AbstractIntegrationTest {
+class HrPersonelControllerIntegrationTest extends ReservationClockControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
@@ -82,32 +62,16 @@ class HrPersonelControllerIntegrationTest extends AbstractIntegrationTest {
     private OdaRepository odaRepository;
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
     private RefreshTokenService refreshTokenService;
 
     @Autowired
-    private PersonelPasiflestirmeRollbackTestService rollbackTestService;
+    private PersonelService personelService;
 
     private Personel hr;
     private Departman departman;
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM zimmetleme_bilgileri");
-        jdbcTemplate.update("DELETE FROM ekipman_talep");
-        jdbcTemplate.update("DELETE FROM ekipman_bilgileri");
-        jdbcTemplate.update("DELETE FROM ekipman_tipi");
-        jdbcTemplate.update("DELETE FROM durum_turu");
-        rezervasyonRepository.deleteAll();
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        personelRepository.deleteAll();
-        odaRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-
         Rol personelRolu = new Rol();
         personelRolu.setRolId(2);
         personelRolu.setRolAdi(RolAdi.PERSONEL);
@@ -1255,7 +1219,9 @@ class HrPersonelControllerIntegrationTest extends AbstractIntegrationTest {
         );
 
         assertEquals(1L, refreshTokenRepository.count());
-        assertThrows(IllegalStateException.class, () -> rollbackTestService.pasiflestirVeHataFirlat(admin.getPersonelId(), yonetici.getPersonelId()));
+        disTransactioniGeriAl(() -> personelService.personelPasiflestir(
+                admin.getPersonelId(), yonetici.getPersonelId()
+        ));
 
         Personel kayitliYonetici = personelRepository.findById(yonetici.getPersonelId()).orElseThrow();
         Personel kayitliCalisan = personelRepository.findById(calisan.getPersonelId()).orElseThrow();
@@ -1411,36 +1377,6 @@ class HrPersonelControllerIntegrationTest extends AbstractIntegrationTest {
         assertEquals(0L, auditLogRepository.count());
     }
 
-    @TestConfiguration(proxyBeanMethods = false)
-    static class RollbackTestConfiguration {
-
-        @Bean
-        @Primary
-        Clock rezervasyonTestClock() {
-            return Clock.fixed(
-                    Instant.parse("2026-09-10T07:20:00Z"),
-                    ZoneId.of("Europe/Istanbul")
-            );
-        }
-
-        @Bean
-        PersonelPasiflestirmeRollbackTestService personelPasiflestirmeRollbackTestService(PersonelService personelService) {
-            return new PersonelPasiflestirmeRollbackTestService(personelService);
-        }
-    }
-
-    static class PersonelPasiflestirmeRollbackTestService {
-
-        private final PersonelService personelService;
-        PersonelPasiflestirmeRollbackTestService(PersonelService personelService) {
-            this.personelService = personelService;
-        }
-
-        @Transactional
-        public void pasiflestirVeHataFirlat(String aktorId, String hedefPersonelId) {
-            personelService.personelPasiflestir(aktorId, hedefPersonelId);
-            throw new IllegalStateException("Rollback davranışını doğrulamak için test hatası.");}
-    }
     @Test
     void adminHrPersoneliniPasiflestirebilir() throws Exception {
 

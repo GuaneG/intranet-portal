@@ -13,7 +13,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-public class AuditServiceIntegrationTest extends AbstractIntegrationTest {
+public class AuditServiceIntegrationTest extends SharedBackendIntegrationTest {
     @Autowired
     private AuditService auditService;
 

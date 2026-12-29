@@ -4,14 +4,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -19,12 +15,9 @@ import java.sql.Statement;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@Testcontainers
 class TatilTableMigrationIntegrationTest {
 
-    @Container
-    static final MySQLContainer<?> MYSQL =
-            new MySQLContainer<>("mysql:8.0");
+    private static final MigrationTestDatabase DB = new MigrationTestDatabase("tatiltable");
 
     @Test
     void migrationTatilTablosunuConstraintlerleOlustururVeTekrarCalistirildigindaVeriyiKorur()
@@ -37,11 +30,7 @@ class TatilTableMigrationIntegrationTest {
                 "2026-08-22-create-tatil-table.sql"
         );
 
-        try (Connection connection = DriverManager.getConnection(
-                MYSQL.getJdbcUrl(),
-                MYSQL.getUsername(),
-                MYSQL.getPassword()
-        )) {
+        try (Connection connection = DB.baglan()) {
             migrationCalistir(connection, migration);
 
             try (Statement statement = connection.createStatement()) {

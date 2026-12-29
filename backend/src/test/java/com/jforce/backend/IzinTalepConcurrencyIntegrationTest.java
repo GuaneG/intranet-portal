@@ -32,10 +32,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -62,7 +62,8 @@ import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.reset;
 
 @Import(IzinTalepConcurrencyIntegrationTest.SabitSaatTestConfig.class)
-class IzinTalepConcurrencyIntegrationTest extends AbstractIntegrationTest {
+@TestPropertySource(properties = "test.schema=IZINTALEP")
+class IzinTalepConcurrencyIntegrationTest extends ConcurrencyIntegrationTest {
 
     private static final String CAKISMA_MESAJI =
             "Seçilen tarih aralığında mevcut bir izin talebiniz bulunuyor.";
@@ -592,12 +593,9 @@ class IzinTalepConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 """;
         long sonAn = System.nanoTime() + timeout.toNanos();
 
-        try (Connection connection = DriverManager.getConnection(
-                mysql.getJdbcUrl(),
-                "root",
-                mysql.getPassword()
-        ); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, mysql.getDatabaseName());
+        try (Connection connection = kilitBaglantisi();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, connection.getCatalog());
             statement.setString(2, tablo);
 
             do {

@@ -3,16 +3,12 @@ package com.jforce.backend;
 import com.jforce.backend.model.enums.TalepDurum;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -29,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@Testcontainers
 class IzinTalepFoundationMigrationIntegrationTest {
 
     private static final String YENI_AUDIT_EYLEMI = "IZIN_TALEBI_OLUSTURULDU";
@@ -46,8 +41,7 @@ class IzinTalepFoundationMigrationIntegrationTest {
             'TATIL_SILINDI'
             """.replaceAll("\\s+", "");
 
-    @Container
-    static final MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
+    private static final MigrationTestDatabase DB = new MigrationTestDatabase("izintalepfoundation");
 
     @BeforeEach
     void eskiSemayiVeSeedVerileriniHazirla() throws SQLException {
@@ -116,7 +110,7 @@ class IzinTalepFoundationMigrationIntegrationTest {
     }
 
     private Connection baglan() throws SQLException {
-        return DriverManager.getConnection(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword());
+        return DB.baglan();
     }
 
     private void migrationCalistir(Connection connection, Path migration) throws SQLException {

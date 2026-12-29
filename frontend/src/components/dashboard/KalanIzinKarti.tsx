@@ -11,11 +11,11 @@ type KalanIzinKartiProps = {
 
 /** Dashboard özetindeki backend hesaplı izin bakiyesini gösterir. */
 export default function KalanIzinKarti({ izinBakiyesi, yukleniyor }: KalanIzinKartiProps) {
-    if (!yukleniyor && izinBakiyesi === null) return null;
-
     if (yukleniyor) {
         return <div aria-label="İzin bakiyesi yükleniyor" className="animate-pulse rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/[0.03]"><div className="h-5 w-40 rounded bg-gray-100 dark:bg-white/[0.08]" /><div className="mx-auto mt-6 size-44 rounded-full bg-gray-100 dark:bg-white/[0.08]" /><div className="mt-6 grid grid-cols-3 gap-3">{Array.from({ length: 3 }, (_, index) => <div key={index} className="h-10 rounded bg-gray-100 dark:bg-white/[0.08]" />)}</div></div>;
     }
+
+    if (izinBakiyesi === null) return null;
 
     const yuzde = izinBakiyesiYuzdesi(izinBakiyesi);
     const options: ApexOptions = {

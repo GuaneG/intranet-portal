@@ -1,6 +1,6 @@
 # Intranet Portal Frontend
 
-Intranet Portal’ın React ve TypeScript arayüzüdür. TailAdmin görsel altyapısı ürün ekranlarına uyarlanmış; authentication, profil, ekip dizini, yönetim, tatil takvimi ve oda rezervasyonu akışları gerçek backend endpoint’lerine bağlanmıştır.
+Intranet Portal’ın React arayüzü personel, izin, oda rezervasyonu ve ekipman yönetimini aynı uygulamada sunar.
 
 ## Teknolojiler
 
@@ -19,7 +19,7 @@ Intranet Portal’ın React ve TypeScript arayüzüdür. TailAdmin görsel altya
 - Personel yönetimi, aktifleştirme/pasifleştirme, rol ve yetenek yönetimi
 - Departman ve yetenek katalog yönetimi
 - Filtrelenebilir ekip dizini ve role uygun organizasyon hiyerarşisi
-- Dashboard ekip özeti
+- Dashboard’da ekip özeti, doğum günleri, oda doluluğu ve role göre izin bakiyesi
 - Tatil takvimi listeleme ve HR/Admin tek/çok günlük tatil grubu oluşturma, güncelleme ve silme
 - Takvimde şirket genelindeki aktif çalışanların güvenli doğum günü olayları
 - İzin türü lookup, iş günü önizleme, izin talebi oluşturma ve kişinin kendi taleplerini listeleme
@@ -29,20 +29,32 @@ Intranet Portal’ın React ve TypeScript arayüzüdür. TailAdmin görsel altya
 - Admin için şirket geneli rezervasyon geçmişi ve yetkili iptal; şirket takviminde güvenli rezervasyon olayları ve dashboard oda doluluk kartı
 - Aktif rezervasyonla çakışan tatil oluşturma/güncelleme isteğinde backend’in güvenli `409` mesajını form değerlerini koruyarak gösterme
 
+## Ekipman ekranları
+
+| Route | Rol | İşlem |
+|---|---|---|
+| `/talepler/ekipman` | PERSONEL, HR | Kendi talebini oluşturma, listeleme, bekleyen talebi güncelleme veya iptal |
+| `/talepler/ekipman` | YONETICI | Doğrudan ekibin taleplerini değerlendirme |
+| `/talepler/ekipman` | ADMIN | Şirket genelindeki talepleri değerlendirme |
+| `/yonetim/envanter-zimmet` | ADMIN | Tip, cihaz, envanter durumu, zimmet geçmişi ve iade yönetimi |
+
+Dört rol de kendi zimmet geçmişini görebilir. Onay ekranı seçilen talebe uygun ilk 100 cihazı getirir. Sonraki sayfalara geçiş henüz yok.
+
 ## Bilinen kapsam
 
 - Onaylı kişisel izinleri ve Yönetici takım izinlerini ürün takviminde ayrı olay türleri olarak gösterme henüz tamamlanmamıştır.
 - HR/Admin izin türü yönetimi ile hizmet yılına göre hak tahakkuku ve devreden bakiye modeli gelecekte değerlendirilecek ayrı ürün işleridir; mevcut frontend bunları uygulanmış kabul etmez.
 - Audit ekranındaki aktör ve hedef filtreleri şimdilik UUID ile çalışır; ad veya kullanıcı adıyla aranabilir seçim gelecekte eklenecektir.
-- Ekipman, duyuru ve takdir panosu ürün akışları henüz tamamlanmamıştır.
-- TailAdmin’den kalan bazı demo route, component ve asset’lerin temizliği devam etmektedir.
+- Sidebar’da Duyurular, Ekipmanlar ve İzin ve Tatil Yönetimi başlıkları “Yakında” durumunda. Tatiller takvimden, ekipman talepleri Talepler menüsünden yönetiliyor.
+- Dashboard’da bekleyen talepler, izinli kişi sayısı, duyuru ve takdir verileri henüz sunulmuyor.
+- TailAdmin demo sayfaları ve asset’lerinin bir bölümü kaynak ağacında duruyor. `/form-elements` ve `/basic-tables` uygulama route’ları arasında yok.
 
 ## Kurulum ve çalıştırma
 
 Güncel bir Node.js LTS sürümü kullanın.
 
 ```powershell
-npm install
+npm ci
 npm run dev
 ```
 
@@ -50,14 +62,16 @@ Frontend geliştirme sunucusu varsayılan olarak `http://localhost:5173` adresin
 
 ## Komutlar
 
-```powershell
-npm run dev
-npm run lint
-npm run build
-npm run preview
-```
+| Komut | Kapsam |
+|---|---|
+| `npm run dev` | Vite geliştirme sunucusu |
+| `npm test` | `test/` altındaki Node testleri |
+| `npm run typecheck` | TypeScript kontrolü |
+| `npm run lint` | ESLint |
+| `npm run build` | Vite production build |
+| `npm run preview` | Son build’in yerel önizlemesi |
 
-`package.json` içinde birleşik bir `test` script’i veya ayrı bir frontend test framework’ü henüz yoktur. `test/` klasöründeki hafif `node:test` dosyaları ilgili dosya doğrudan Node ile çağrılarak çalıştırılabilir.
+Node testleri helper fonksiyonlarını, API client davranışını ve bazı route bağlantılarını kontrol eder. Browser akışları ayrıca doğrulanmalıdır.
 
 ## Kaynak yapısı
 
@@ -71,8 +85,8 @@ src/
 └── types/         # API/UI TypeScript sözleşmeleri
 ```
 
-Backend endpoint ve rol sözleşmeleri için kökteki [API_SPEC.md](../API_SPEC.md), güvenlik kuralları için [SECURITY.md](../SECURITY.md) esas alınır.
+Backend endpoint ve rol sözleşmeleri için [API_SPEC.md](../API_SPEC.md) dosyasına bakın.
 
 ## Lisans ve şablon kaynağı
 
-Arayüz TailAdmin React Free başlangıç şablonundan türetilmiştir. Şablonun lisans metni [LICENSE.MD](LICENSE.MD) dosyasındadır.
+Arayüz TailAdmin React Free başlangıç şablonundan türetilmiştir. Şablonun lisans metni [LICENSE.md](LICENSE.md) dosyasındadır.

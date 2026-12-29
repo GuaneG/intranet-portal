@@ -7,26 +7,20 @@ import com.jforce.backend.model.enums.RolAdi;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.service.JWTService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import com.jforce.backend.model.dto.request.YetenekUpdateRequest;
 import com.jforce.backend.service.ProfilService;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.time.LocalDate;
@@ -37,10 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@AutoConfigureMockMvc
-class ProfilYetenekControllerIntegrationTest extends AbstractIntegrationTest {
+class ProfilYetenekControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -52,9 +44,6 @@ class ProfilYetenekControllerIntegrationTest extends AbstractIntegrationTest {
     private PersonelRepository personelRepository;
 
     @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
-
-    @Autowired
     private DepartmanRepository departmanRepository;
 
     @Autowired
@@ -64,22 +53,12 @@ class ProfilYetenekControllerIntegrationTest extends AbstractIntegrationTest {
     private AuditLogRepository auditLogRepository;
 
     @Autowired
-    private ProfilYetenekRollbackTestService rollbackTestService;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private ProfilService profilService;
 
     private Personel personel;
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-        jdbcTemplate.update("DELETE FROM yetenek");
-
         Rol personelRolu = new Rol();
         personelRolu.setRolId(2);
         personelRolu.setRolAdi(RolAdi.PERSONEL);
@@ -152,13 +131,9 @@ class ProfilYetenekControllerIntegrationTest extends AbstractIntegrationTest {
                         List.of(dockerId)
                 );
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService.guncelleVeHataFirlat(
-                        personel.getPersonelId(),
-                        request
-                )
-        );
+        disTransactioniGeriAl(() -> profilService.profilYeteneklerimiGuncelle(
+                personel.getPersonelId(), request
+        ));
 
         assertEquals(
                 List.of(javaId),
@@ -662,44 +637,5 @@ class ProfilYetenekControllerIntegrationTest extends AbstractIntegrationTest {
                 Integer.class,
                 personel.getPersonelId()
         );
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class RollbackTestConfiguration {
-
-        @Bean
-        ProfilYetenekRollbackTestService rollbackTestService(
-                ProfilService profilService
-        ) {
-            return new ProfilYetenekRollbackTestService(
-                    profilService
-            );
-        }
-    }
-
-    static class ProfilYetenekRollbackTestService {
-
-        private final ProfilService profilService;
-
-        ProfilYetenekRollbackTestService(
-                ProfilService profilService
-        ) {
-            this.profilService = profilService;
-        }
-
-        @Transactional
-        public void guncelleVeHataFirlat(
-                String personelId,
-                YetenekUpdateRequest request
-        ) {
-            profilService.profilYeteneklerimiGuncelle(
-                    personelId,
-                    request
-            );
-
-            throw new IllegalStateException(
-                    "Rollback davranışını doğrulamak için test hatası."
-            );
-        }
     }
 }

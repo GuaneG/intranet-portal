@@ -9,7 +9,6 @@ import com.jforce.backend.model.enums.RolAdi;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.service.JWTService;
 import com.jforce.backend.service.ProfilService;
@@ -19,16 +18,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -36,15 +29,12 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-@Import(AdminPersonelYetenekControllerIntegrationTest.RollbackTestConfiguration.class)
-class AdminPersonelYetenekControllerIntegrationTest extends AbstractIntegrationTest {
+class AdminPersonelYetenekControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -56,9 +46,6 @@ class AdminPersonelYetenekControllerIntegrationTest extends AbstractIntegrationT
     private PersonelRepository personelRepository;
 
     @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
-
-    @Autowired
     private DepartmanRepository departmanRepository;
 
     @Autowired
@@ -68,23 +55,13 @@ class AdminPersonelYetenekControllerIntegrationTest extends AbstractIntegrationT
     private AuditLogRepository auditLogRepository;
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private AdminPersonelYetenekRollbackTestService rollbackTestService;
+    private ProfilService profilService;
 
     private Personel admin;
     private Personel hedefPersonel;
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-        jdbcTemplate.update("DELETE FROM yetenek");
-
         Rol adminRolu = rolKaydet(1, RolAdi.ADMIN);
         Rol personelRolu = rolKaydet(2, RolAdi.PERSONEL);
 
@@ -473,14 +450,9 @@ class AdminPersonelYetenekControllerIntegrationTest extends AbstractIntegrationT
 
         YetenekUpdateRequest request = new YetenekUpdateRequest(List.of(dockerId));
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService.guncelleVeHataFirlat(
-                        admin.getPersonelId(),
-                        hedefPersonel.getPersonelId(),
-                        request
-                )
-        );
+        disTransactioniGeriAl(() -> profilService.personelYetenekleriniAdminOlarakGuncelle(
+                admin.getPersonelId(), hedefPersonel.getPersonelId(), request
+        ));
 
         yeteneklerVeAuditDegismedi(List.of(javaId));
     }
@@ -612,42 +584,5 @@ class AdminPersonelYetenekControllerIntegrationTest extends AbstractIntegrationT
                 .andExpect(jsonPath("$.status").value(400));
 
         yeteneklerVeAuditDegismedi(List.of(javaId));
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class RollbackTestConfiguration {
-
-        @Bean
-        AdminPersonelYetenekRollbackTestService adminPersonelYetenekRollbackTestService(
-                ProfilService profilService
-        ) {
-            return new AdminPersonelYetenekRollbackTestService(profilService);
-        }
-    }
-
-    static class AdminPersonelYetenekRollbackTestService {
-
-        private final ProfilService profilService;
-
-        AdminPersonelYetenekRollbackTestService(ProfilService profilService) {
-            this.profilService = profilService;
-        }
-
-        @Transactional
-        public void guncelleVeHataFirlat(
-                String aktorId,
-                String hedefPersonelId,
-                YetenekUpdateRequest request
-        ) {
-            profilService.personelYetenekleriniAdminOlarakGuncelle(
-                    aktorId,
-                    hedefPersonelId,
-                    request
-            );
-
-            throw new IllegalStateException(
-                    "Rollback davranışını doğrulamak için test hatası."
-            );
-        }
     }
 }

@@ -547,3 +547,52 @@
 - İzin onay service’i karar anında talebin başlangıç tarihini Europe/Istanbul gününe göre yeniden doğruluyor. Başlamış veya geçmiş bekleyen talepler, bitiş tarihi henüz geçmemiş olsa dahi `409 Başlangıç tarihi geçmiş izin talebi onaylanamaz.` ile reddediliyor; bugün başlayan ve gelecekte başlayacak taleplerin mevcut onay davranışı korunuyor.
 - Tarih doğrulaması durum/bakiye değişikliği ve audit yazımından önce çalışıyor. Başarısız onay talebi, izin kaydını, personel bakiyesini veya audit kayıtlarını değiştirmiyor. Red ve owner iptal sözleşmeleri değiştirilmedi.
 - Yönetici ve Admin geçmiş-onay senaryoları, başlamış fakat sürmekte olan aralık, bugünün sınır değeri ve persistence hata regresyonu gerçek MySQL entegrasyonu ile servis birim testlerinde doğrulandı. Odaklı paket 39 test, 0 failure, 0 error ve 0 skipped ile tamamlandı. Tam backend doğrulaması 1049 test, 0 failure, 0 error ve 0 skipped ile geçti; JaCoCo raporu üretildi ve coverage check başarılı oldu.
+
+## 2026-12-27 — Faz 0 doğrulaması
+
+- Ekipman talebi, envanter, zimmet ve iade ekranları ile rol sınırlarını mevcut kodla karşılaştırıp kurulum ve API belgelerini güncelledik. [Güncel durum](docs/CURRENT.md) doğrulanan akışları ve açık işleri listeliyor.
+- Frontend’e `npm test` ve `npm run typecheck` eklendi. JS tipleri, izin kartındaki null kontrolü ve takvim butonunun click handler’ı düzeltildi. Fast Refresh için Auth, Sidebar ve Theme provider’ları ayrı dosyalara taşındı.
+- 65 Node testi geçti. TypeScript ve ESLint hata veya uyarı vermedi. Production build’deki üç geçersiz scrollbar selector’ı giderildi. JS chunk boyutu uyarısı devam ediyor.
+- Dört rolün menü, route, oturum ve dashboard davranışları production build üzerinde Playwright ve mock API ile kontrol edildi. Gerçek backend ile browser E2E doğrulaması açık.
+- Backend tam koşumunda 1.049 testten 1.048’i geçti. Rezervasyon concurrency testindeki kilit bekleme kontrolü bir kez başarısız oldu. Aynı sınıf ayrı koşumda 6/6 geçti. Kök neden doğrulanmadı. Ayrıca çalıştırılan JaCoCo check geçti. Bu koşuma ait line coverage %94,95 ve branch coverage %82,00 olarak ölçüldü.
+
+## 2026-12-28 — Rezervasyon kilit teşhisi ve backend test pilotu
+
+- Rezervasyon hatası 200 kontrollü tekrarda oluşmadı. Kilit gözlemi başarısız olursa assertion artık iki task’ın durumunu ve MySQL kilit özetini gösteriyor. Kontrollü hatada mesajı, teşhis sorgusu hata verdiğinde güvenli fallback’i ve orijinal altı testi doğruladık.
+- İzin hesaplama, izin türü ve lookup controller testlerinde tek Spring context ve MySQL container’ı kullanılıyor. Aynı 43 test, alfabetik sırada 103 saniyeden 54,8 saniyeye indi. Ters sırada ve ayrı ayrı da geçti.
+- Pilot öncesi ve sonrası tam suite 1.049/1.049 geçti. [Ölçümler ve sınırlar](docs/CURRENT.md) ile [uygulama planı](docs/superpowers/plans/2026-12-28-backend-testleri.md) ayrı kaydedildi.
+
+## 2026-12-28 — İki Spring context ile 10 controller sınıfı
+
+- Sekiz sınıf gerçek saatle, Dashboard ve EkipDizini ortak sabit saatle çalışıyor. Auth ve Parola sınıfları gerçek rate limit filter için ayrı test IP’leri kullanıyor.
+- 181 test aynı sırada 2 dakika 52 saniyeden 1 dakika 3 saniyeye indi. Ters sırada ve iki grubu ayrı çalıştırdığımızda da aynı testler geçti.
+- Tam suite 13 dakika 54 saniyede 1.049/1.049 geçti. MySQL başlangıçları 50’den 44’e, Spring başlangıçları 40’tan 34’e indi. [Pilot sonuçları](docs/CURRENT.md) ve [kapsam](docs/superpowers/specs/2026-12-28-controller-pilotu-design.md) güncellendi.
+
+## 2026-12-28 — Rollback ve sabit saatlerle 20 controller sınıfı
+
+- 10 sınıfın 15 rollback senaryosu ortak dış transaction helper’ına taşındı. Service çağrısı sırasında oluşan beklenmeyen hatalar testin kontrollü rollback hatasından ayrıldı.
+- 15 standart ve beş sabit saatli sınıf üç context paylaşıyor. 458 test alfabetik ve ters sırada 1 dakika 57 saniyede geçti. Önceki ölçüm 4 dakika 30 saniyeydi.
+- İki tam doğrulamada da 1.049 test geçti. İlkinde bir saatlik zaman boşluğu olduğu için süreyi tekrar ölçtük. Son koşum 11 dakika 16 saniye sürdü. [Ölçümler](docs/CURRENT.md) ve [tasarım](docs/superpowers/specs/2026-12-28-rollback-clock-design.md) güncel.
+
+## 2026-12-29 — Ortak Spring context ve concurrency testleri
+
+- Altı backend sınıfı tek Spring context ve MySQL kullanıyor. 13 testin alfabetik koşumu 2 dakika 41 saniyeden 49,56 saniyeye indi.
+- Beş concurrency sınıfı ayrı schema ve Spring context ile tek MySQL kullanıyor. 17 testin alfabetik koşumu 2 dakika 16 saniyeden 1 dakika 6 saniyeye indi. İki grup ters sırada da geçti.
+- Tam suite 9 dakika 41 saniyede 1.049/1.049 geçti. Önceki koşuma göre 95 saniye kazanıldı. [Ölçümler](docs/CURRENT.md) ve [tasarım](docs/superpowers/specs/2026-12-29-backend-izolasyon-design.md) kapsamı açıklıyor.
+
+## 2026-12-29 — Migration testlerinde schema izolasyonu
+
+- On migration sınıfı tek MySQL 8 container’ı üzerinde ayrı schema ve sınırlı kullanıcılarla çalışıyor. 24 test alfabetik ve ters sırada, 15 ekipman senaryosu ayrıca tek başına geçti.
+- Tam suite 9 dakika 41 saniyeden 7 dakika 59 saniyeye indi. Aynı 1.049 test geçti. MySQL başlangıçları 26’dan 17’ye indi, Spring 20’de kaldı. [Ölçümler](docs/CURRENT.md) ve [izolasyon tasarımı](docs/superpowers/specs/2026-12-29-migration-design.md) güncellendi.
+
+## 2026-12-29 — Faz 0 gerçek API smoke testi
+
+- Playwright ile dört ayrı oturumda Vite production build’i, Spring Boot ve izole MySQL 8 üzerinden giriş ve logout doğrulandı. İki eşzamanlı 401 için tek refresh ve cookie rotation gözlendi.
+- Admin’in eklediği cihaz Personel talebi ve Yönetici onayıyla zimmetlendi. Admin iadesi sonrası UI, audit ve DB kayıtları eşleşti. Geçici ortam kapatıldı. [Kapsam ve sonuçlar](docs/CURRENT.md) güncellendi.
+- Bir günlük yıllık izin onayında dashboard bakiyesinin ikinci kez düşmediği ve profilin onayla güncellendiği doğrulandı.
+- Aynı oda ve saatte ikinci istek `409` aldı. İptalden sonra aynı saat yeniden ayrıldı. Çakışma sonrası eski doluluk verisi gösteren frontend akışı [Faz 0 bulgusu](docs/CURRENT.md) olarak kaydedildi.
+
+## 2026-12-29 — Rezervasyon çakışması ve Faz 0 kapanışı
+
+- Rezervasyon oluşturma `409` döndüğünde ekrandaki günün doluluğu bir kez yenileniyor. Form değerleri ve hata mesajı korunuyor. Yeni regression testi dahil 66 Node testi, TypeScript, ESLint ve build geçti. Vite chunk boyutu uyarısı sürüyor.
+- İki ayrı Playwright oturumu ile çakışma, POST beklerken tarih değiştirme, iptal ve aynı saati tekrar ayırma doğrulandı. [Faz 0 sonuçları ve açık işler](docs/CURRENT.md) güncellendi.
