@@ -1,7 +1,7 @@
 # Intranet Portal — Ürün ve Geliştirme Roadmap’i
 
 > Bu belge ürün kapsamını, onaylanmış iş kararlarını ve gelecekte yapılacak işleri takip eder.  
-> Çalışma ve kodlama standartları `AGENTS.md`, tamamlanan çalışmalar `PROGRESS.md`, endpoint sözleşmeleri `API_SPEC.md` içindedir.
+> [Aktif çalışma](docs/CURRENT.md) güncel Faz 0 kontrollerini izler. Aşağıdaki aşama numaraları ürünün ilk geliştirme sırasını gösterir.
 
 ## 1. Görev Durumları
 
@@ -82,23 +82,24 @@ Bir entity veya DTO’nun bulunması, ilgili modülün tamamlandığı anlamına
 - [-] Dashboard
     - Doğum günü bölümü gerçek veriye bağlı.
     - İzin bakiyesi ve güvenli oda doluluk özeti gerçek backend verisine bağlı.
-    - Duyurular, bugün izinli sayısı, takdir ve kalan talep kartları placeholder.
+    - Backend bugün izinli sayısını `0`, duyuruları, takdirleri ve bekleyen talepleri boş liste döndürüyor. Dashboard henüz bu dört alanı göstermiyor.
 - [-] Takvim frontend temeli
     - `/calendar` rotası gerçek tatil API’sine bağlı; tek ve çok günlük tatil grupları listelenebiliyor ve HR/Admin tarafından yönetilebiliyor.
     - Çok günlük grup tek takvim olayı olarak gösteriliyor; grubun herhangi bir gününden bütün grup düzenlenebiliyor veya silinebiliyor.
     - Aktif çalışanların doğum günleri güvenli tarih-aralığı endpoint’i üzerinden şirket genelinde takvim olayı olarak gösteriliyor.
+    - Rezervasyonlar takvimde görünüyor. Kişisel ve takım izinleri için event kaynağı henüz yok.
 - [x] Ekip dizini frontend’i
     - `/ekip-dizini` gerçek personel verisi, filtreler ve role uygun görünürlük kurallarıyla çalışıyor.
     - Yönetici zinciri ve organizasyon hiyerarşisi backend sözleşmeleriyle entegre edildi.
-- [-] Talepler frontend ayrımı
-    - Menüde “İzin Talepleri” ve “Ekipman Talepleri” başlıkları mevcut.
-    - İzin akışları ile rezervasyon günlük uygunluk/create/geçmiş/iptal ekranları hazır; ekipman ve diğer talep modülleri bekliyor.
+- [x] Talepler menüsü izin, ekipman ve rezervasyon ekranlarını role göre ayırıyor.
+    - `/talepler/ekipman` Personel ve HR için kişisel talepleri, Yönetici için doğrudan ekibi, Admin için şirket genelini gösteriyor.
+    - `/yonetim/envanter-zimmet` Admin’e ekipman tiplerini, cihazları ve iadeleri yönetme imkânı veriyor.
 - [-] TailAdmin ürün markalaması
     - JForce logosu bazı alanlarda kullanılıyor.
     - Demo ekranları, metinleri ve asset’leri hâlâ bulunuyor.
 - [-] Test kapsamı
     - Authentication, personel/profil, ekip dizini/hiyerarşi, katalog, tatil takvimi, iş günü hesabı, izin, rezervasyon ve ekipman/zimmet akışları unit ve gerçek MySQL HTTP/integration testleriyle korunuyor.
-    - Frontend’de hafif `node:test` dosyaları var; birleşik `npm test` script’i ve kapsamlı component/e2e test altyapısı henüz yok.
+    - Frontend’de `npm test` ile Node testleri, `npm run typecheck` ile TypeScript kontrolü çalıştırılır. Kalıcı browser E2E suite’i henüz yok.
     - Duyuru testleri ilgili modül uygulanınca eklenecek.
 
 ### 3.3 Tamamlanmayan ana kapsam
@@ -108,13 +109,13 @@ Bir entity veya DTO’nun bulunması, ilgili modülün tamamlandığı anlamına
 - [x] Güvenli profil fotoğrafı yükleme
 - [-] Yıllık izin hakkı ve tatil takvimi — profil/dashboard bakiyesi, iş günü önizlemesi, tek/çok günlük tatil, şirket geneli doğum günleri ve izin talep/iptal/karar akışları backend/frontend’de hazır; hizmet yılı/devreden bakiye ile kişisel/takım izin olayları gelecek kapsamda
 - [x] İzin talep, owner iptali ve Yönetici/Admin onay-red akışı
-- [-] Ekipman talebi, envanter ve zimmet akışı — backend kataloğu, talep/karar, envanter, zimmet/iade, personel yaşam döngüsü, migration ve concurrency/security testleri hazır; frontend entegrasyonu bekliyor
+- [-] Ekipman talebi, envanter ve zimmet akışları backend ve frontend’de uygulandı. Ayrı katalog ekranı ve onay sırasında sonraki cihaz sayfalarına geçiş henüz yok.
 - [x] Oda rezervasyonu iş akışı — backend ve frontend create/geçmiş/iptal, Admin şirket geçmişi, şirket takvimi ve dashboard doluluk entegrasyonları hazır
 - [ ] Duyurular ve takım duyuruları
 - [ ] Yorum, beğeni ve takdir panosu iş akışları
 - [ ] Dashboard’un kalan gerçek verileri
 - [x] Role göre frontend menüsü
-- [ ] TailAdmin şablonunun ürün ekranlarına dönüştürülmesi
+- [-] TailAdmin şablonunun ürün ekranlarına dönüştürülmesi
 
 ## 4. Onaylanan Ürün Kararları
 
@@ -247,7 +248,7 @@ Yukarıdaki Admin satırı şirket geneli taleplerin yönetim/işleme görünür
 
 Rezervasyon oluşturma, kendi geçmişini görüntüleme ve kendi başlamamış aktif rezervasyonunu iptal etme dört aktif role açıktır. Admin ayrıca şirket geneli rezervasyon geçmişini filtreleyebilir ve başkasının başlamamış aktif rezervasyonunu zorunlu güvenli nedenle iptal edebilir.
 
-PERSONEL, YONETICI ve HR talep edilebilir ekipman kataloğunu görüntüler. PERSONEL ve HR yalnız kendi ekipman taleplerini görür; YONETICI kendi ekipman talebini oluşturmaz ve yalnız doğrudan takımının taleplerini işler. ADMIN şirket geneli izin/ekipman taleplerini bekleyen, onaylanan ve reddedilen durumlarıyla yönetim amacıyla görüntüler; ekipmanları ayrı katalog yerine daha kapsamlı envanter ve zimmet yönetimi içinde görür.
+Dört rol de aktif ekipman tiplerine ve kendi zimmet geçmişine erişebilir. PERSONEL ve HR yalnız kendi ekipman taleplerini yönetir. YONETICI doğrudan takımının taleplerini, ADMIN şirket genelindeki talepleri işler. Ayrı katalog ekranı henüz yok.
 
 ## 6. MVP Geliştirme Aşamaları
 
@@ -418,7 +419,7 @@ PERSONEL, YONETICI ve HR talep edilebilir ekipman kataloğunu görüntüler. PER
 - [ ] Bütün şemayı Flyway/Liquibase baseline migration’larına taşı ve production’da `ddl-auto=update` kullanımını kapat
 - [x] Yetenek silme davranışını tasarla ve ilişkili kayıtları `409` ile koruyan güvenli silmeyi uygula
 - [ ] Yetenek pasifleştirme/soft-delete ihtiyacı için ayrı ürün kararı ver
-- [-] Ekipman ve duyuru backend modüllerini roadmap aşamalarına göre tamamla — ekipman backend’i tamamlandı, ekipman frontend’i ve duyuru modülü bekliyor
+- [ ] Duyuru backend’ini Aşama 5 kapsamına göre geliştir.
 
 ### Aşama 2 — Yıllık izin ve şirket takvimi
 
@@ -503,7 +504,7 @@ Gelecekte değerlendirilecek hak modeli:
 
 ### Aşama 3 — Ekipman, envanter ve zimmet
 
-**Durum:** `[-]` Backend iş akışı, manuel MySQL migration ve güvenlik/concurrency testleri tamamlandı; frontend ekranları bekliyor.  
+**Durum:** `[-]` Backend, manuel MySQL migration, talep ve karar ekranları ile Admin envanter ve iade ekranları hazır. Kalan frontend işleri aşağıda.
 **Tahmin:** 5–8 gün  
 **Zorluk:** Orta–Zor
 
@@ -532,11 +533,13 @@ Gelecekte değerlendirilecek hak modeli:
 - [x] Personel pasifleştirme/rol geçişinde bekleyen talepleri güvenli iptal etme
 - [x] MySQL migration, rollback, rol/ownership, concurrency ve HTTP security testleri
 
-#### Bekleyen frontend ve MVP sonrası işler
+#### Frontend ve MVP sonrası işler
 
-- [ ] Personel/HR talep oluşturma, geçmiş, güncelleme ve iptal ekranları
-- [ ] Yönetici takım karar kuyruğu ve Admin şirket geneli karar ekranı
-- [ ] Admin ekipman tipi, envanter ve zimmet/iade ekranları
+- [x] Personel/HR talep oluşturma, geçmiş, güncelleme ve iptal ekranları
+- [x] Yönetici takım karar kuyruğu ve Admin şirket geneli karar ekranı
+- [x] Admin ekipman tipi, envanter ve zimmet/iade ekranları
+- [x] Dört rol için kendi zimmet geçmişi
+- [ ] Onay ekranında ilk 100 uygun cihazın ötesine geçiş sağla. Backend sayfalama destekliyor, frontend yalnızca ilk sayfayı istiyor.
 - [ ] Doğrudan zimmet atama, bakım süreci, çoklu depo, QR/barkod ve tip-bazlı dinamik özellikler için ayrı ürün/veri modeli kararı
 
 ### Aşama 4 — Oda rezervasyonu ve ürün takvimi
@@ -628,7 +631,7 @@ Gelecekte değerlendirilecek hak modeli:
 
 ### Aşama 6 — Dashboard ve frontend ürünleştirme
 
-**Durum:** `[-]` Authentication, ekip dizini, tatil/doğum günü takvimi, izin ve rezervasyon backend/frontend akışları hazır; ekipman backend’i hazır, ekipman frontend’i ile duyuru, takdir ve kalan dashboard ürünleştirmeleri bekliyor.  
+**Durum:** `[-]` İzin, ekipman, zimmet ve rezervasyon ekranları API’ye bağlı. Duyurular, takdir, kalan dashboard alanları ve menülerin bir bölümü açık.
 **Tahmin:** 5–8 gün  
 **Zorluk:** Orta
 
@@ -651,7 +654,7 @@ Gelecekte değerlendirilecek hak modeli:
 
 #### Kalan izin kartı
 
-TailAdmin `MonthlyTarget` bileşeni dönüştürülecek:
+TailAdmin `MonthlyTarget` bileşeninden uyarlanan kartın kapsamı
 
 - [x] Bileşeni `KalanIzinKarti` olarak yeniden adlandır
 - [x] Başlığı “Kalan İzin Hakkın” yap
@@ -672,13 +675,13 @@ TailAdmin `MonthlyTarget` bileşeni dönüştürülecek:
 - [x] Talepler menüsüne role göre rezervasyon, takım izin talepleri ve tüm izin talepleri seçeneklerini ekle
 - [ ] Duyurular menüsünü bütün rollere görünür, oluşturma ve moderasyon eylemlerini role göre sayfa içinde sınırlı tasarla
 - [ ] PERSONEL, YONETICI ve HR için talep edilebilir ekipman kataloğu menüsünü ekle
-- [-] HR ve ADMIN yönetim menülerini ürünleştir — personel/katalog ve tatil eylemleri, ADMIN izin karar kuyruğu ve audit ekranı hazır; envanter/zimmet bekliyor
+- [-] HR ve ADMIN için ayrı İzin ve Tatil Yönetimi menüsü bekliyor. Tatil işlemleri takvim ekranında mevcut.
 - [x] ADMIN için audit log menüsünü, role-protected route’u ve filtreli/sayfalı ekranı ekle
-- [ ] ADMIN için rol yönetimi ve envanter/zimmet menülerini tamamla
+- [x] Admin için personel detayında rol değiştirme ve Yönetim menüsünde Envanter ve Zimmet ekranı
 - [x] Kendi izin oluşturma/geçmiş/iptal sayfasını ve Yönetici/Admin karar listelerini route’lara bağla
-- [ ] `/talepler/ekipman` rotasını ve sayfasını oluştur
+- [x] `/talepler/ekipman` rotasını ve sayfasını oluştur
 - [ ] Duyuru ve kalan yönetim menüleri için gerçek route ve sayfaları backend sözleşmeleri hazır olduğunda oluştur
-- [ ] `/form-elements` ve `/basic-tables` gibi demo route adlarını kaldır
+- [x] `/form-elements` ve `/basic-tables` gibi demo route adlarını kaldır
 - [x] Menüyü role göre filtrele
 - [x] Route seviyesinde role uygun kullanıcı deneyimi sağla
 - [x] `RoleRoute` guard’ını oluştur ve personel/katalog yönetim rotalarında kullan
@@ -689,9 +692,9 @@ TailAdmin `MonthlyTarget` bileşeni dönüştürülecek:
 - [x] Public route temeli
 - [x] Sessiz refresh ve single-flight temeli
 - [x] Logout temel akışı
-- [ ] Logout isteği ağ hatası verse de local access token ve kullanıcı bilgisini temizle
-- [ ] Login formuna submitting/loading durumu ekle
-- [ ] Login isteğindeki ağ hatalarını kontrollü biçimde göster
+- [x] Logout isteği ağ hatası verse de local access token ve kullanıcı bilgisini temizle
+- [x] Login formuna submitting/loading durumu ekle
+- [x] Login isteğindeki ağ hatalarını kontrollü biçimde göster
 
 #### Frontend temizliği
 
@@ -705,7 +708,7 @@ Görevler:
 - [x] JForce logosunu sidebar/auth alanlarında kullanmaya başla
 - [-] TailAdmin şablonunun bazı alanlarını JForce görünümüne uyarla
 - [ ] Kullanılmayan demo sayfalarını kaldır
-- [ ] Kullanılmayan demo rotalarını kaldır
+- [x] Demo sayfalarını aktif uygulama route’larından çıkar
 - [ ] Kullanılmayan örnek verileri kaldır
 - [ ] Kullanılmayan import’ları kaldır
 - [ ] Kullanılmayan asset’leri kaldır
@@ -737,11 +740,11 @@ Görevler:
 
 #### Frontend doğrulama
 
-- [ ] Frontend test yaklaşımını ve gerekli test araçlarını belirle
-- [ ] Auth guard davranışlarını test et
-- [ ] Silent refresh davranışını test et
-- [ ] Role göre menü görünürlüğünü test et
-- [ ] Kritik dashboard kartlarını test et
+- [x] Node testleri, typecheck, lint ve build için ayrı npm script’leri sağla
+- [ ] Component ve browser E2E testlerinin kapsamını belirle
+- [-] Dört rolde mock API ile menü görünürlüğü, gerçek API ile ekipman kapsamı ve Personel’in Admin envanterine erişim sınırı kontrol edildi. Kalıcı browser testleri açık.
+- [x] Gerçek API ile eşzamanlı iki `401` sonrasında tek silent refresh, cookie rotation ve profil ile dashboard retry doğrulandı.
+- [-] Dashboard’da ekip özeti ve role göre izin bakiyesi görünürlüğü kontrol edildi. Tüm kartların veri ve hata senaryoları açık.
 - [ ] Loading, error ve empty durumlarını kontrol et
 - [x] Frontend production build doğrulaması
 
@@ -753,7 +756,7 @@ Görevler:
 - [x] Dashboard endpoint yolunun `/api/dashboard/ozet` olduğunu doğrula
 - [ ] Eski kararlarla çelişen doküman maddelerini temizle
 - [x] README içindeki proje durumunu güncelle
-- [ ] Manuel uçtan uca MVP senaryosu
+- [x] [Ekipman, izin ve rezervasyon smoke testleri](docs/CURRENT.md) gerçek frontend ve backend ile geçti. Rezervasyonda `409` sonrası doluluk ekranının yenilendiği iki ayrı oturumda doğrulandı.
 - [ ] Demo verileri
 - [ ] Sunum akışı
 
@@ -844,7 +847,7 @@ Yeni modülün testleri yazılmadan ilgili modül tamamlanmış sayılmaz.
 
 - [ ] Dört sabit rol doğru endpoint ve ekranlara erişebiliyor.
 - [x] Admin rol atayabiliyor.
-- [ ] HR rol atayamıyor.
+- [x] HR rol atayamıyor. `PersonelService.rolDegistir` yalnız ADMIN rolüne açık.
 - [x] Rol değişikliğinde refresh token’lar iptal ediliyor.
 - [x] Pasif personel login veya refresh ile yeni token alamıyor.
 - [x] HR personel ekleyebiliyor.
@@ -854,10 +857,10 @@ Yeni modülün testleri yazılmadan ilgili modül tamamlanmış sayılmaz.
 - [x] Personel ve HR ekipman talebi oluşturabiliyor.
 - [x] Yönetici yalnızca doğrudan takımının ekipman taleplerini işleyebiliyor.
 - [ ] İzin bakiyesi kıdem ve devreden haklara göre hesaplanıyor.
-- [ ] Hafta sonları izin bakiyesinden düşmüyor.
+- [x] Hafta sonları izin bakiyesinden düşmüyor.
 - [x] Tam günlük tatiller iş günü hesabında izin bakiyesine tüketim yazmıyor.
 - [x] Yarım günlük tatiller kapsadıkları her hafta içi için `0,5` gün etkisiyle hesaplanıyor.
-- [ ] Hastalık izni yıllık izin hakkından düşmüyor.
+- [x] Hastalık izni varsayılan izin türü ayarlarıyla yıllık izin hakkından düşmüyor.
 - [ ] Yönetici yalnızca kendi doğrudan takımına duyuru gönderebiliyor.
 - [ ] HR/Admin takım duyurularını denetleyebiliyor.
 - [x] Admin envanter ve zimmetleri yönetebiliyor.
