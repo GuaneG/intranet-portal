@@ -27,6 +27,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.Clock;
@@ -46,8 +47,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 @Import(TatilTakvimiConcurrencyIntegrationTest.SabitSaatTestConfig.class)
-class TatilTakvimiConcurrencyIntegrationTest
-        extends AbstractIntegrationTest {
+@TestPropertySource(properties = "test.schema=TATILTAKVIMI")
+class TatilTakvimiConcurrencyIntegrationTest extends ConcurrencyIntegrationTest {
 
     @Autowired
     private TatilTakvimiService tatilTakvimiService;

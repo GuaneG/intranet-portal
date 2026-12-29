@@ -6,36 +6,27 @@ import com.jforce.backend.model.entity.Rol;
 import com.jforce.backend.model.enums.RolAdi;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
-import com.jforce.backend.repository.IzinBilgileriRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
-import com.jforce.backend.repository.RefreshTokenRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.service.JWTService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import com.jforce.backend.model.dto.request.DepartmanAdiRequest;
 import com.jforce.backend.service.DepartmanYonetimService;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.transaction.annotation.Transactional;
 
 
 import java.time.LocalDate;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -46,8 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-class DepartmanYonetimControllerIntegrationTest extends AbstractIntegrationTest {
+class DepartmanYonetimControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -59,19 +49,10 @@ class DepartmanYonetimControllerIntegrationTest extends AbstractIntegrationTest 
     private AuditLogRepository auditLogRepository;
 
     @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
-
-    @Autowired
-    private IzinBilgileriRepository izinBilgileriRepository;
-
-    @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
-
-    @Autowired
     private PersonelRepository personelRepository;
 
     @Autowired
-    private DepartmanRollbackTestService rollbackTestService;
+    private DepartmanYonetimService departmanYonetimService;
 
     @Autowired
     private DepartmanRepository departmanRepository;
@@ -79,22 +60,11 @@ class DepartmanYonetimControllerIntegrationTest extends AbstractIntegrationTest 
     @Autowired
     private RolRepository rolRepository;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
     private Departman departman;
     private Personel hrAktor;
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        izinBilgileriRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-
         Rol hrRolu = rolKaydet(4, RolAdi.HR);
 
         departman =
@@ -302,13 +272,9 @@ class DepartmanYonetimControllerIntegrationTest extends AbstractIntegrationTest 
     void disTransactionHataVerirseDepartmanVeSilmeAuditiRollbackOlur() {
         Departman kullanilmayan = departmanKaydet("Rollback Departmanı");
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService.silVeHataFirlat(
-                        hrAktor.getPersonelId(),
-                        kullanilmayan.getDepartmanId()
-                )
-        );
+        disTransactioniGeriAl(() -> departmanYonetimService.departmanSil(
+                hrAktor.getPersonelId(), kullanilmayan.getDepartmanId()
+        ));
 
         assertTrue(departmanRepository.existsById(kullanilmayan.getDepartmanId()));
         assertEquals(0L, auditLogRepository.count());
@@ -378,16 +344,9 @@ class DepartmanYonetimControllerIntegrationTest extends AbstractIntegrationTest 
     @Test
     @WithMockUser(roles = "HR")
     void disHataDepartmanOlusturmaVeAuditiRollbackYapar() {
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService
-                        .olusturVeHataFirlat(
-                                hrAktor.getPersonelId(),
-                                new DepartmanAdiRequest(
-                                        "Finans"
-                                )
-                        )
-        );
+        disTransactioniGeriAl(() -> departmanYonetimService.departmanOlustur(
+                hrAktor.getPersonelId(), new DepartmanAdiRequest("Finans")
+        ));
 
         assertEquals(
                 1L,
@@ -402,17 +361,11 @@ class DepartmanYonetimControllerIntegrationTest extends AbstractIntegrationTest 
     @Test
     @WithMockUser(roles = "HR")
     void disHataDepartmanGuncellemeVeAuditiRollbackYapar() {
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService
-                        .guncelleVeHataFirlat(
-                                hrAktor.getPersonelId(),
-                                departman.getDepartmanId(),
-                                new DepartmanAdiRequest(
-                                        "Kurumsal Teknoloji"
-                                )
-                        )
-        );
+        disTransactioniGeriAl(() -> departmanYonetimService.departmanGuncelle(
+                hrAktor.getPersonelId(),
+                departman.getDepartmanId(),
+                new DepartmanAdiRequest("Kurumsal Teknoloji")
+        ));
 
         String veritabanindakiAd =
                 jdbcTemplate.queryForObject(
@@ -1272,73 +1225,4 @@ class DepartmanYonetimControllerIntegrationTest extends AbstractIntegrationTest 
                 rolAdi
         );
     }
-    @TestConfiguration(proxyBeanMethods = false)
-    static class RollbackTestConfiguration {
-
-        @Bean
-        DepartmanRollbackTestService
-        departmanRollbackTestService(
-                DepartmanYonetimService service
-        ) {
-            return new DepartmanRollbackTestService(
-                    service
-            );
-        }
-    }
-
-    static class DepartmanRollbackTestService {
-
-        private final DepartmanYonetimService service;
-
-        DepartmanRollbackTestService(
-                DepartmanYonetimService service
-        ) {
-            this.service = service;
-        }
-
-        @Transactional
-        public void olusturVeHataFirlat(
-                String aktorId,
-                DepartmanAdiRequest request
-        ) {
-            service.departmanOlustur(
-                    aktorId,
-                    request
-            );
-
-            throw new IllegalStateException(
-                    "Rollback testi için dış hata."
-            );
-        }
-
-        @Transactional
-        public void guncelleVeHataFirlat(
-                String aktorId,
-                Integer departmanId,
-                DepartmanAdiRequest request
-        ) {
-            service.departmanGuncelle(
-                    aktorId,
-                    departmanId,
-                    request
-            );
-
-            throw new IllegalStateException(
-                    "Rollback testi için dış hata."
-            );
-        }
-
-        @Transactional
-        public void silVeHataFirlat(
-                String aktorId,
-                Integer departmanId
-        ) {
-            service.departmanSil(aktorId, departmanId);
-
-            throw new IllegalStateException(
-                    "Rollback testi için dış hata."
-            );
-        }
-    }
-
 }

@@ -6,10 +6,7 @@ import com.jforce.backend.model.entity.Rol;
 import com.jforce.backend.model.enums.RolAdi;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
-import com.jforce.backend.repository.IzinBilgileriRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
-import com.jforce.backend.repository.RefreshTokenRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.service.JWTService;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,9 +16,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -35,9 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-class LookupControllerIntegrationTest
-        extends AbstractIntegrationTest {
+class LookupControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -49,15 +42,6 @@ class LookupControllerIntegrationTest
     private AuditLogRepository auditLogRepository;
 
     @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
-
-    @Autowired
-    private IzinBilgileriRepository izinBilgileriRepository;
-
-    @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
-
-    @Autowired
     private PersonelRepository personelRepository;
 
     @Autowired
@@ -66,25 +50,12 @@ class LookupControllerIntegrationTest
     @Autowired
     private RolRepository rolRepository;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
     private Rol personelRolu;
     private Departman aktorDepartmani;
     private Personel aktor;
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        izinBilgileriRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-
-        jdbcTemplate.update("DELETE FROM yetenek");
-
         personelRolu = rolKaydet(
                 2,
                 RolAdi.PERSONEL

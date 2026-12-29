@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class RezervasyonEntityPersistenceIntegrationTest extends AbstractIntegrationTest {
+class RezervasyonEntityPersistenceIntegrationTest extends SharedBackendIntegrationTest {
 
     @Autowired
     private EntityManager entityManager;

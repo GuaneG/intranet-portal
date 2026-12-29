@@ -10,10 +10,7 @@ import com.jforce.backend.model.enums.TatilGunSuresi;
 import com.jforce.backend.model.enums.TatilKategori;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
-import com.jforce.backend.repository.IzinBilgileriRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
-import com.jforce.backend.repository.RefreshTokenRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.repository.TatilRepository;
 import com.jforce.backend.service.JWTService;
@@ -23,22 +20,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasItem;
@@ -49,9 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-@Import(EkipDiziniControllerIntegrationTest.SabitSaatTestConfig.class)
-class EkipDiziniControllerIntegrationTest extends AbstractIntegrationTest {
+class EkipDiziniControllerIntegrationTest extends FixedClockControllerIntegrationTest {
 
     private static final LocalDate SABIT_BUGUN = LocalDate.of(2026, 8, 24);
 
@@ -65,15 +51,6 @@ class EkipDiziniControllerIntegrationTest extends AbstractIntegrationTest {
     private AuditLogRepository auditLogRepository;
 
     @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
-
-    @Autowired
-    private IzinBilgileriRepository izinBilgileriRepository;
-
-    @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
-
-    @Autowired
     private PersonelRepository personelRepository;
 
     @Autowired
@@ -85,28 +62,12 @@ class EkipDiziniControllerIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private TatilRepository tatilRepository;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
     private Rol personelRolu;
     private Departman bilgiTeknolojileri;
     private Personel aktor;
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        izinBilgileriRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-
-        jdbcTemplate.update("DELETE FROM yetenek");
-        tatilRepository.deleteAll();
-        jdbcTemplate.update("DELETE FROM izin_turu");
-        jdbcTemplate.update("DELETE FROM durum_turu");
-
         personelRolu = rolKaydet(2, RolAdi.PERSONEL);
 
         bilgiTeknolojileri = departmanKaydet("Bilgi Teknolojileri");
@@ -1217,18 +1178,5 @@ class EkipDiziniControllerIntegrationTest extends AbstractIntegrationTest {
                 personel.getPersonelId(),
                 yetenekId
         );
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class SabitSaatTestConfig {
-
-        @Bean
-        @Primary
-        Clock testClock() {
-            return Clock.fixed(
-                    Instant.parse("2026-08-24T09:00:00Z"),
-                    ZoneId.of("Europe/Istanbul")
-            );
-        }
     }
 }

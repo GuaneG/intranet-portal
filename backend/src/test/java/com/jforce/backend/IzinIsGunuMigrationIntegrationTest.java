@@ -4,26 +4,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@Testcontainers
 class IzinIsGunuMigrationIntegrationTest {
 
-    @Container
-    static final MySQLContainer<?> MYSQL =
-            new MySQLContainer<>("mysql:8.0");
+    private static final MigrationTestDatabase DB = new MigrationTestDatabase("izinisgunu");
 
     @Test
     void migrationIsGunuKolonunuDecimalYaparVeMevcutDegerleriKorur()
@@ -36,11 +29,7 @@ class IzinIsGunuMigrationIntegrationTest {
                 "2026-08-22-change-izin-is-gunu-to-decimal.sql"
         );
 
-        try (Connection connection = DriverManager.getConnection(
-                MYSQL.getJdbcUrl(),
-                MYSQL.getUsername(),
-                MYSQL.getPassword()
-        )) {
+        try (Connection connection = DB.baglan()) {
             try (Statement statement = connection.createStatement()) {
                 statement.execute("""
                         CREATE TABLE izin_bilgileri (

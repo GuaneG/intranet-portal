@@ -19,16 +19,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -36,7 +31,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -44,9 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-@Import(AdminParolaSifirlamaControllerIntegrationTest.RollbackTestConfiguration.class)
-class AdminParolaSifirlamaControllerIntegrationTest extends AbstractIntegrationTest {
+class AdminParolaSifirlamaControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     private static final String GECICI_PAROLA = "Gecici123!";
 
@@ -69,7 +61,7 @@ class AdminParolaSifirlamaControllerIntegrationTest extends AbstractIntegrationT
     @Autowired
     private RefreshTokenService refreshTokenService;
     @Autowired
-    private ParolaSifirlamaRollbackTestService rollbackTestService;
+    private ParolaService parolaService;
 
     private Personel admin;
     private Personel hedef;
@@ -81,12 +73,6 @@ class AdminParolaSifirlamaControllerIntegrationTest extends AbstractIntegrationT
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-
         adminRolu = rolOlustur(1, RolAdi.ADMIN);
         personelRolu = rolOlustur(2, RolAdi.PERSONEL);
         yoneticiRolu = rolOlustur(3, RolAdi.YONETICI);
@@ -182,6 +168,7 @@ class AdminParolaSifirlamaControllerIntegrationTest extends AbstractIntegrationT
         assertFalse(auditLog.getDetay().contains(GECICI_PAROLA));
 
         mockMvc.perform(post("/api/auth/login")
+                                .with(istemci("192.0.2.3"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -389,14 +376,9 @@ class AdminParolaSifirlamaControllerIntegrationTest extends AbstractIntegrationT
         refreshTokenService.createToken(hedef);
         String eskiHash = hedef.getParolaHash();
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService.sifirlaVeHataFirlat(
-                        admin.getPersonelId(),
-                        hedef.getPersonelId(),
-                        GECICI_PAROLA
-                )
-        );
+        disTransactioniGeriAl(() -> parolaService.adminParolaSifirla(
+                admin.getPersonelId(), hedef.getPersonelId(), GECICI_PAROLA
+        ));
 
         Personel degismeyen = personelRepository.findById(hedef.getPersonelId()).orElseThrow();
         assertEquals(eskiHash, degismeyen.getParolaHash());
@@ -479,29 +461,5 @@ class AdminParolaSifirlamaControllerIntegrationTest extends AbstractIntegrationT
         personel.setIsGirisTarihi(LocalDate.of(2020, 1, 1));
         personel.setParolaDegistirilmeliMi(false);
         return personelRepository.saveAndFlush(personel);
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class RollbackTestConfiguration {
-
-        @Bean
-        ParolaSifirlamaRollbackTestService parolaSifirlamaRollbackTestService(ParolaService parolaService) {
-            return new ParolaSifirlamaRollbackTestService(parolaService);
-        }
-    }
-
-    static class ParolaSifirlamaRollbackTestService {
-
-        private final ParolaService parolaService;
-
-        ParolaSifirlamaRollbackTestService(ParolaService parolaService) {
-            this.parolaService = parolaService;
-        }
-
-        @Transactional
-        public void sifirlaVeHataFirlat(String aktorId, String hedefId, String geciciParola) {
-            parolaService.adminParolaSifirla(aktorId, hedefId, geciciParola);
-            throw new IllegalStateException("Rollback davranışını doğrulamak için test hatası.");
-        }
     }
 }

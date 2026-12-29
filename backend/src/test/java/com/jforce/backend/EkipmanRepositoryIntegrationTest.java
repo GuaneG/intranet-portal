@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Transactional
-class EkipmanRepositoryIntegrationTest extends AbstractIntegrationTest {
+class EkipmanRepositoryIntegrationTest extends SharedBackendIntegrationTest {
 
     @Autowired
     private EkipmanTipiRepository ekipmanTipiRepository;

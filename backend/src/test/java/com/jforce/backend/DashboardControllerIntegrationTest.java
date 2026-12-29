@@ -7,10 +7,7 @@ import com.jforce.backend.model.enums.RolAdi;
 import com.jforce.backend.model.enums.TalepDurum;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
-import com.jforce.backend.repository.IzinBilgileriRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
-import com.jforce.backend.repository.RefreshTokenRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.service.JWTService;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,21 +15,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.nullValue;
@@ -41,9 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-@Import(DashboardControllerIntegrationTest.SabitSaatTestConfig.class)
-class DashboardControllerIntegrationTest extends AbstractIntegrationTest {
+class DashboardControllerIntegrationTest extends FixedClockControllerIntegrationTest {
 
     private static final LocalDate SABIT_BUGUN = LocalDate.of(2026, 8, 24);
 
@@ -57,15 +43,6 @@ class DashboardControllerIntegrationTest extends AbstractIntegrationTest {
     private AuditLogRepository auditLogRepository;
 
     @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
-
-    @Autowired
-    private IzinBilgileriRepository izinBilgileriRepository;
-
-    @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
-
-    @Autowired
     private PersonelRepository personelRepository;
 
     @Autowired
@@ -74,27 +51,10 @@ class DashboardControllerIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private RolRepository rolRepository;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
     private Departman departman;
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        izinBilgileriRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        jdbcTemplate.update("DELETE FROM rezervasyon");
-        jdbcTemplate.update("DELETE FROM oda");
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-        jdbcTemplate.update("DELETE FROM yetenek");
-        jdbcTemplate.update("DELETE FROM tatil");
-        jdbcTemplate.update("DELETE FROM izin_turu");
-        jdbcTemplate.update("DELETE FROM durum_turu");
-
         departman = departmanKaydet("Bilgi Teknolojileri");
     }
 
@@ -677,18 +637,5 @@ class DashboardControllerIntegrationTest extends AbstractIntegrationTest {
                 durumId,
                 LocalDateTime.of(2026, 8, 1, 9, 0)
         );
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class SabitSaatTestConfig {
-
-        @Bean
-        @Primary
-        Clock testClock() {
-            return Clock.fixed(
-                    Instant.parse("2026-08-24T09:00:00Z"),
-                    ZoneId.of("Europe/Istanbul")
-            );
-        }
     }
 }

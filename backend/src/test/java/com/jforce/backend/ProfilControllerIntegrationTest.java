@@ -5,7 +5,6 @@ import com.jforce.backend.model.enums.TalepDurum;
 import com.jforce.backend.service.ProfilService;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.jdbc.core.JdbcTemplate;
 import com.jforce.backend.model.entity.Departman;
 import com.jforce.backend.model.entity.Personel;
 import com.jforce.backend.model.entity.Rol;
@@ -15,18 +14,13 @@ import com.jforce.backend.service.JWTService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import com.jforce.backend.model.dto.request.ProfilUpdateRequest;
 import com.jforce.backend.model.entity.AuditLog;
 import com.jforce.backend.model.enums.AuditEylem;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -36,10 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.time.DayOfWeek;
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.UUID;
 import java.time.Year;
@@ -49,8 +40,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDate;
 
-@AutoConfigureMockMvc
-class ProfilControllerIntegrationTest extends AbstractIntegrationTest {
+class ProfilControllerIntegrationTest extends FixedClockControllerIntegrationTest {
     private static final LocalDate SABIT_BUGUN = LocalDate.of(2026, 8, 24);
 
     @Autowired
@@ -63,40 +53,20 @@ class ProfilControllerIntegrationTest extends AbstractIntegrationTest {
     private PersonelRepository personelRepository;
 
     @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
-
-    @Autowired
-    private IzinBilgileriRepository izinBilgileriRepository;
-
-    @Autowired
     private DepartmanRepository departmanRepository;
 
     @Autowired
     private RolRepository rolRepository;
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
     private AuditLogRepository auditLogRepository;
 
     @Autowired
-    private ProfilGuncelleRollbackTestService profilGuncelleRollbackTestService;
+    private ProfilService profilService;
 
     private Personel personel;
     @BeforeEach
-     void setUp() {
-        auditLogRepository.deleteAll();
-        izinBilgileriRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-        jdbcTemplate.update("DELETE FROM yetenek");
-        jdbcTemplate.update("DELETE FROM tatil");
-        jdbcTemplate.update("DELETE FROM izin_turu");
-        jdbcTemplate.update("DELETE FROM durum_turu");
-
+    void setUp() {
         Rol personelRolu = new Rol();
         personelRolu.setRolId(2);
         personelRolu.setRolAdi(RolAdi.PERSONEL);
@@ -790,14 +760,9 @@ class ProfilControllerIntegrationTest extends AbstractIntegrationTest {
         ProfilUpdateRequest request = new ProfilUpdateRequest();
         request.setTelNo("05551112233");
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> profilGuncelleRollbackTestService
-                        .profilGuncelleVeHataFirlat(
-                                personel.getPersonelId(),
-                                request
-                        )
-        );
+        disTransactioniGeriAl(() -> profilService.profilimiGuncelle(
+                personel.getPersonelId(), request
+        ));
 
         Personel degismeyenPersonel = personelRepository
                 .findById(personel.getPersonelId())
@@ -805,47 +770,6 @@ class ProfilControllerIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals("05550000000", degismeyenPersonel.getTelNo());
         assertEquals(0L, auditLogRepository.count());
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class ProfilRollbackTestConfiguration {
-
-        @Bean
-        ProfilGuncelleRollbackTestService profilGuncelleRollbackTestService(
-                ProfilService profilService
-        ) {
-            return new ProfilGuncelleRollbackTestService(profilService);
-        }
-
-        @Bean
-        @Primary
-        Clock testClock() {
-            return Clock.fixed(
-                    Instant.parse("2026-08-24T09:00:00Z"),
-                    ZoneId.of("Europe/Istanbul")
-            );
-        }
-    }
-
-    static class ProfilGuncelleRollbackTestService {
-
-        private final ProfilService profilService;
-
-        ProfilGuncelleRollbackTestService(ProfilService profilService) {
-            this.profilService = profilService;
-        }
-
-        @Transactional
-        public void profilGuncelleVeHataFirlat(
-                String personelId,
-                ProfilUpdateRequest request
-        ) {
-            profilService.profilimiGuncelle(personelId, request);
-
-            throw new IllegalStateException(
-                    "Rollback davranışını doğrulamak için test hatası."
-            );
-        }
     }
 
     private void personelYetenekOlustur(Integer yetenekId) {

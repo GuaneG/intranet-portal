@@ -6,35 +6,26 @@ import com.jforce.backend.model.entity.Rol;
 import com.jforce.backend.model.enums.RolAdi;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
-import com.jforce.backend.repository.IzinBilgileriRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
-import com.jforce.backend.repository.RefreshTokenRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.service.JWTService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import com.jforce.backend.model.dto.request.YetenekAdiRequest;
 import com.jforce.backend.service.YetenekYonetimService;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.transaction.annotation.Transactional;
 
 
 import java.util.Map;
 import java.time.LocalDate;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -44,30 +35,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-class YetenekYonetimControllerIntegrationTest
-        extends AbstractIntegrationTest {
+class YetenekYonetimControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
-    private YetenekRollbackTestService rollbackTestService;
+    private YetenekYonetimService yetenekYonetimService;
 
     @Autowired
     private JWTService jwtService;
 
     @Autowired
     private AuditLogRepository auditLogRepository;
-
-    @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
-
-    @Autowired
-    private IzinBilgileriRepository izinBilgileriRepository;
-
-    @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
 
     @Autowired
     private PersonelRepository personelRepository;
@@ -78,24 +58,12 @@ class YetenekYonetimControllerIntegrationTest
     @Autowired
     private RolRepository rolRepository;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
     private Rol hrRolu;
     private Departman departman;
     private Personel aktor;
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        izinBilgileriRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
-        jdbcTemplate.update("DELETE FROM yetenek");
-
         hrRolu = rolKaydet(4, RolAdi.HR);
         departman = departmanKaydet("İnsan Kaynakları");
         aktor = personelKaydet(
@@ -284,13 +252,9 @@ class YetenekYonetimControllerIntegrationTest
     void disTransactionHataVerirseYetenekVeSilmeAuditiRollbackOlur() {
         Integer yetenekId = yetenekOlustur("Rollback Yeteneği");
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService.silVeHataFirlat(
-                        aktor.getPersonelId(),
-                        yetenekId
-                )
-        );
+        disTransactioniGeriAl(() -> yetenekYonetimService.yetenekSil(
+                aktor.getPersonelId(), yetenekId
+        ));
 
         assertEquals("Rollback Yeteneği", yetenekAdi(yetenekId));
         assertEquals(0L, auditLogRepository.count());
@@ -341,13 +305,9 @@ class YetenekYonetimControllerIntegrationTest
     @Test
     @WithMockUser(roles = "HR")
     void disHataOlusturmaVeAuditiRollbackYapar() {
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService.olusturVeHataFirlat(
-                        aktor.getPersonelId(),
-                        new YetenekAdiRequest("Java")
-                )
-        );
+        disTransactioniGeriAl(() -> yetenekYonetimService.yetenekOlustur(
+                aktor.getPersonelId(), new YetenekAdiRequest("Java")
+        ));
 
         assertEquals(0, yetenekSayisi());
         assertEquals(0L, auditLogRepository.count());
@@ -358,14 +318,9 @@ class YetenekYonetimControllerIntegrationTest
     void disHataGuncellemeVeAuditiRollbackYapar() {
         Integer javaId = yetenekOlustur("Java");
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService.guncelleVeHataFirlat(
-                        aktor.getPersonelId(),
-                        javaId,
-                        new YetenekAdiRequest("Java Backend")
-                )
-        );
+        disTransactioniGeriAl(() -> yetenekYonetimService.yetenekGuncelle(
+                aktor.getPersonelId(), javaId, new YetenekAdiRequest("Java Backend")
+        ));
 
         assertEquals("Java", yetenekAdi(javaId));
         assertEquals(0L, auditLogRepository.count());
@@ -991,68 +946,4 @@ class YetenekYonetimControllerIntegrationTest
                 rolAdi
         );
     }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class RollbackTestConfiguration {
-
-        @Bean
-        YetenekRollbackTestService rollbackTestService(
-                YetenekYonetimService service
-        ) {
-            return new YetenekRollbackTestService(service);
-        }
-    }
-
-    static class YetenekRollbackTestService {
-
-        private final YetenekYonetimService service;
-
-        YetenekRollbackTestService(
-                YetenekYonetimService service
-        ) {
-            this.service = service;
-        }
-
-        @Transactional
-        public void olusturVeHataFirlat(
-                String aktorId,
-                YetenekAdiRequest request
-        ) {
-            service.yetenekOlustur(aktorId, request);
-
-            throw new IllegalStateException(
-                    "Rollback testi için dış hata."
-            );
-        }
-
-        @Transactional
-        public void guncelleVeHataFirlat(
-                String aktorId,
-                Integer yetenekId,
-                YetenekAdiRequest request
-        ) {
-            service.yetenekGuncelle(
-                    aktorId,
-                    yetenekId,
-                    request
-            );
-
-            throw new IllegalStateException(
-                    "Rollback testi için dış hata."
-            );
-        }
-
-        @Transactional
-        public void silVeHataFirlat(
-                String aktorId,
-                Integer yetenekId
-        ) {
-            service.yetenekSil(aktorId, yetenekId);
-
-            throw new IllegalStateException(
-                    "Rollback testi için dış hata."
-            );
-        }
-    }
-
 }

@@ -27,13 +27,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -43,6 +43,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Properties;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -59,7 +60,8 @@ import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.reset;
 
 @Import(RezervasyonConcurrencyIntegrationTest.SabitClockConfig.class)
-class RezervasyonConcurrencyIntegrationTest extends AbstractIntegrationTest {
+@TestPropertySource(properties = "test.schema=REZERVASYON")
+class RezervasyonConcurrencyIntegrationTest extends ConcurrencyIntegrationTest {
 
     private static final LocalDate REZERVASYON_TARIHI =
             LocalDate.of(2026, 9, 11);
@@ -577,7 +579,10 @@ class RezervasyonConcurrencyIntegrationTest extends AbstractIntegrationTest {
             );
             assertTrue(
                     dbKilitBeklemesiniBekle("personel", Duration.ofSeconds(5)),
-                    "Pasifleştirme/create gerçek owner lock wait gözlenemedi."
+                    () -> "Pasifleştirme/create gerçek owner lock wait gözlenemedi."
+                            + " pasiflestirme=" + pasiflestirme.state()
+                            + ", create=" + create.state()
+                            + ", " + personelKilitOzeti()
             );
 
             pasiflestirmeyiBirak.countDown();
@@ -676,6 +681,40 @@ class RezervasyonConcurrencyIntegrationTest extends AbstractIntegrationTest {
         return gercekOdaRepositoryCevabi.answer(invocation);
     }
 
+    private String personelKilitOzeti() {
+        String sql = """
+                SELECT COUNT(DISTINCT CASE WHEN p.LOCK_STATUS = 'WAITING' THEN p.ENGINE_LOCK_ID END) AS waiting_count,
+                       COUNT(DISTINCT CASE WHEN p.LOCK_STATUS = 'GRANTED' THEN p.ENGINE_LOCK_ID END) AS granted_count,
+                       COUNT(w.REQUESTING_ENGINE_LOCK_ID) AS wait_links,
+                       COUNT(CASE WHEN p.LOCK_DATA = b.LOCK_DATA THEN 1 END) AS same_key
+                FROM performance_schema.data_locks p
+                LEFT JOIN performance_schema.data_lock_waits w
+                  ON w.ENGINE = p.ENGINE AND w.REQUESTING_ENGINE_LOCK_ID = p.ENGINE_LOCK_ID
+                LEFT JOIN performance_schema.data_locks b
+                  ON b.ENGINE = w.ENGINE AND b.ENGINE_LOCK_ID = w.BLOCKING_ENGINE_LOCK_ID
+                WHERE p.OBJECT_SCHEMA = DATABASE() AND p.OBJECT_NAME = 'personel'
+                  AND p.INDEX_NAME = 'PRIMARY' AND p.LOCK_TYPE = 'RECORD'
+                """;
+        try {
+            Properties ayarlar = new Properties();
+            ayarlar.setProperty("connectTimeout", "1000");
+            ayarlar.setProperty("socketTimeout", "1000");
+            try (Connection connection = kilitBaglantisi(ayarlar);
+                 PreparedStatement statement = connection.prepareStatement(sql);
+                 ResultSet sonuc = statement.executeQuery()) {
+                if (sonuc.next()) {
+                    return "personel.PRIMARY WAITING=" + sonuc.getInt("waiting_count")
+                            + ", GRANTED=" + sonuc.getInt("granted_count")
+                            + ", waitLinks=" + sonuc.getInt("wait_links")
+                            + ", sameKey=" + sonuc.getInt("same_key");
+                }
+            }
+        } catch (SQLException | RuntimeException ignored) {
+            // Teşhis hatası asıl assertion sonucunu gölgelememeli.
+        }
+        return "personel kilit özeti alınamadı.";
+    }
+
     private boolean dbKilitBeklemesiniBekle(
             String tablo,
             Duration timeout
@@ -708,12 +747,9 @@ class RezervasyonConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 """;
         long sonAn = System.nanoTime() + timeout.toNanos();
 
-        try (Connection connection = DriverManager.getConnection(
-                mysql.getJdbcUrl(),
-                "root",
-                mysql.getPassword()
-        ); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, mysql.getDatabaseName());
+        try (Connection connection = kilitBaglantisi();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, connection.getCatalog());
             statement.setString(2, tablo);
 
             do {

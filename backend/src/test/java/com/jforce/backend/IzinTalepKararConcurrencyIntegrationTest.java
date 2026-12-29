@@ -27,10 +27,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -56,8 +56,8 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.reset;
 
-class IzinTalepKararConcurrencyIntegrationTest
-        extends AbstractIntegrationTest {
+@TestPropertySource(properties = "test.schema=IZINTALEPKARAR")
+class IzinTalepKararConcurrencyIntegrationTest extends ConcurrencyIntegrationTest {
 
     private static final String TALEP_ID =
             "00000000-0000-0000-0000-000000003001";
@@ -353,12 +353,9 @@ class IzinTalepKararConcurrencyIntegrationTest
                 """;
         long sonAn = System.nanoTime() + timeout.toNanos();
 
-        try (Connection connection = DriverManager.getConnection(
-                mysql.getJdbcUrl(),
-                "root",
-                mysql.getPassword()
-        ); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, mysql.getDatabaseName());
+        try (Connection connection = kilitBaglantisi();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, connection.getCatalog());
             statement.setString(2, TALEP_ID);
 
             do {

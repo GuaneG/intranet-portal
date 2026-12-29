@@ -11,11 +11,11 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDate;
 
@@ -23,10 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@AutoConfigureMockMvc
-public class AuthControllerIntegrationTest extends AbstractIntegrationTest {
+public class AuthControllerIntegrationTest extends SharedControllerIntegrationTest {
 
-    @Autowired //hata vermesini aldırma yukardaki anotasyonla bu sorunu çözüyoruz.
+    private static final RequestPostProcessor ISTEMCI = istemci("192.0.2.1");
+
+    @Autowired
     private MockMvc mockMvc;
     @Autowired
     private PersonelRepository personelRepository;
@@ -42,18 +43,9 @@ public class AuthControllerIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private RefreshTokenRepository refreshTokenRepository;
 
-    @Autowired
-    private AuditLogRepository auditLogRepository;
-
     private Personel personel;
     @BeforeEach
     public void cleanUpAndSetupDb() {
-        //fk hatası almayalım diye ilk en dıştan başlayarak tablo içi silinir.
-        refreshTokenRepository.deleteAll();
-        auditLogRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
         //rol ve departmanın db'de olması lazımki personel oluşturabilelim
         Rol rol = new Rol();
         rol.setRolId(1);
@@ -93,6 +85,7 @@ public class AuthControllerIntegrationTest extends AbstractIntegrationTest {
 
         try {
             mockMvc.perform(post("/api/auth/login")
+                    .with(ISTEMCI)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""
                         {
@@ -119,6 +112,7 @@ public class AuthControllerIntegrationTest extends AbstractIntegrationTest {
 
         // 3. Ham tokenı refreshToken cookie'si olarak gönder
         mockMvc.perform(post("/api/auth/refresh")
+                        .with(ISTEMCI)
                         .cookie(new Cookie("refreshToken", rawRefreshToken)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))

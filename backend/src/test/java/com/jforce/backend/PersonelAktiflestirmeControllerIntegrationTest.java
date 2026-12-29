@@ -6,26 +6,18 @@ import com.jforce.backend.model.entity.Rol;
 import com.jforce.backend.model.enums.RolAdi;
 import com.jforce.backend.repository.AuditLogRepository;
 import com.jforce.backend.repository.DepartmanRepository;
-import com.jforce.backend.repository.IzinBilgileriRepository;
 import com.jforce.backend.repository.PersonelRepository;
-import com.jforce.backend.repository.PersonelYetenekRepository;
-import com.jforce.backend.repository.RefreshTokenRepository;
 import com.jforce.backend.repository.RolRepository;
 import com.jforce.backend.service.JWTService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.jdbc.core.JdbcTemplate;
 import com.jforce.backend.service.PersonelService;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.EnumMap;
@@ -33,7 +25,6 @@ import java.util.Map;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -43,16 +34,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@AutoConfigureMockMvc
-class PersonelAktiflestirmeControllerIntegrationTest
-        extends AbstractIntegrationTest {
+class PersonelAktiflestirmeControllerIntegrationTest extends SharedControllerIntegrationTest {
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private PersonelAktiflestirmeRollbackTestService
-            rollbackTestService;
+    private PersonelService personelService;
 
     @Autowired
     private MockMvc mockMvc;
@@ -62,15 +47,6 @@ class PersonelAktiflestirmeControllerIntegrationTest
 
     @Autowired
     private AuditLogRepository auditLogRepository;
-
-    @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
-
-    @Autowired
-    private IzinBilgileriRepository izinBilgileriRepository;
-
-    @Autowired
-    private PersonelYetenekRepository personelYetenekRepository;
 
     @Autowired
     private PersonelRepository personelRepository;
@@ -90,13 +66,6 @@ class PersonelAktiflestirmeControllerIntegrationTest
 
     @BeforeEach
     void setUp() {
-        auditLogRepository.deleteAll();
-        refreshTokenRepository.deleteAll();
-        izinBilgileriRepository.deleteAll();
-        personelYetenekRepository.deleteAll();
-        personelRepository.deleteAll();
-        departmanRepository.deleteAll();
-        rolRepository.deleteAll();
         roller.clear();
 
         roller.put(
@@ -315,14 +284,9 @@ class PersonelAktiflestirmeControllerIntegrationTest
         LocalDate eskiCikisTarihi =
                 pasifPersonel.getIsCikisTarihi();
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> rollbackTestService
-                        .aktiflestirVeHataFirlat(
-                                hrAktor.getPersonelId(),
-                                pasifPersonel.getPersonelId()
-                        )
-        );
+        disTransactioniGeriAl(() -> personelService.personelAktiflestir(
+                hrAktor.getPersonelId(), pasifPersonel.getPersonelId()
+        ));
 
         Boolean veritabanindaAktif =
                 jdbcTemplate.queryForObject(
@@ -677,47 +641,6 @@ class PersonelAktiflestirmeControllerIntegrationTest
                         .orElseThrow()
                         .getCalisiyorMu()
         );
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class RollbackTestConfiguration {
-
-        @Bean
-        PersonelAktiflestirmeRollbackTestService
-        personelAktiflestirmeRollbackTestService(
-                PersonelService personelService
-        ) {
-            return new PersonelAktiflestirmeRollbackTestService(
-                    personelService
-            );
-        }
-    }
-
-    static class PersonelAktiflestirmeRollbackTestService {
-
-        private final PersonelService personelService;
-
-        PersonelAktiflestirmeRollbackTestService(
-                PersonelService personelService
-        ) {
-            this.personelService = personelService;
-        }
-
-        @Transactional
-        public void aktiflestirVeHataFirlat(
-                String aktorId,
-                String hedefPersonelId
-        ) {
-            personelService.personelAktiflestir(
-                    aktorId,
-                    hedefPersonelId
-            );
-
-            throw new IllegalStateException(
-                    "Rollback davranışını doğrulamak "
-                            + "için test hatası."
-            );
-        }
     }
 
     private Rol rolKaydet(
